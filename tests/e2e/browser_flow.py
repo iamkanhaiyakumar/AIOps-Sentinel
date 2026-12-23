@@ -1,11 +1,13 @@
 """Run against a disposable local test database only. Creates a workspace."""
+
 import secrets
-from playwright.sync_api import sync_playwright, expect
+
+from playwright.sync_api import expect, sync_playwright
 
 
 def credentials(page, name, password):
-    page.locator('input[name=username]').fill(name)
-    page.locator('input[name=password]').fill(password)
+    page.locator("input[name=username]").fill(name)
+    page.locator("input[name=password]").fill(password)
 
 
 def run():
@@ -16,16 +18,16 @@ def run():
         owner = browser.new_page()
         owner.goto("http://127.0.0.1:3000")
         owner.get_by_text("Create a new workspace").click()
-        credentials(owner, "owner"+suffix, password)
+        credentials(owner, "owner" + suffix, password)
         owner.get_by_role("button", name="Create workspace").click()
         expect(owner.get_by_text("Workspace members")).to_be_visible(timeout=12000)
-        credentials(owner, "guest"+suffix, password)
+        credentials(owner, "guest" + suffix, password)
         owner.get_by_text("Add member").click()
-        role = owner.get_by_label("Role for guest"+suffix)
+        role = owner.get_by_label("Role for guest" + suffix)
         expect(role).to_have_value("viewer")
         guest = browser.new_page()
         guest.goto("http://127.0.0.1:3000")
-        credentials(guest, "guest"+suffix, password)
+        credentials(guest, "guest" + suffix, password)
         guest.get_by_role("button", name="Sign in").click()
         expect(guest.get_by_text("Payments")).to_be_visible()
         buttons = guest.get_by_text("Simulate latency spike")

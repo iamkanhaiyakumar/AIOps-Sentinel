@@ -1,3 +1,10 @@
+# 23 Dec 2026 - Foundation aligned with the blueprint
+5/56 verified. Task 8 is open again: traces work, but the blueprint also needs the OpenTelemetry Collector. Tasks 4 and 7 stay open.
+PLAN.md now lists the 17 pages, the AI, data and delivery items that were missing, and the decisions that differ from the blueprint.
+Added JSON logging, pyproject.toml, Ruff rules and tests/unit, tests/integration and tests/e2e folders. Ruff lint and format pass. 26 pytest checks passed on SQLite, and the 15 storage-backed ones also passed on PostgreSQL 18.
+The Next.js production build and Chromium RBAC flow passed with the new logging in place.
+Open: LICENSE needs an owner decision. There is no dependency lock, Makefile, CI or frontend lint yet.
+
 # 23 Dec 2026 - Local build progress page
 Developer aid outside the roadmap; the count stays at 6/56. /progress was checked in the browser under next dev, and returned 404 from a production build. It has no automated test.
 

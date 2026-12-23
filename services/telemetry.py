@@ -27,8 +27,13 @@ def provider_from_env(service: str) -> TracerProvider | None:
         folder.mkdir(parents=True, exist_ok=True)
         # Truncated on start, so local files cover the current run only.
         out = (folder / f"{service}.jsonl").open("w", encoding="utf-8")
-        provider.add_span_processor(SimpleSpanProcessor(ConsoleSpanExporter(
-            out=out, formatter=lambda span: span.to_json(indent=None) + "\n")))
+        provider.add_span_processor(
+            SimpleSpanProcessor(
+                ConsoleSpanExporter(
+                    out=out, formatter=lambda span: span.to_json(indent=None) + "\n"
+                )
+            )
+        )
     return provider
 
 

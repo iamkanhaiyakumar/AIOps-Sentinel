@@ -32,6 +32,20 @@ $env:SENTINEL_DEMO_URLS = "Payments=http://127.0.0.1:8771,Authentication=http://
 
 The dashboard then shows "Latency measured from demo services". See [demo](demo/README.md).
 
+### Tests and code style
+From the repository root:
+
+```powershell
+.\.venv\Scripts\python -m pytest -q
+.\.venv\Scripts\python -m ruff check .
+.\.venv\Scripts\python -m ruff format .
+```
+
+Unit tests are in tests/unit and API tests in tests/integration. Set `SENTINEL_TEST_URL` to a disposable PostgreSQL database to run the storage tests there too. tests/e2e/browser_flow.py is run by hand against a disposable local app.
+
+### Logs
+The API and demo services write one JSON object per line to stderr, with method, route template, status, duration and trace id. Raw paths, usernames and workspace ids are left out, and successful health checks are not logged.
+
 ### Traces
 Set one or both variables in the API and demo service terminals before starting them. Tracing is off otherwise.
 

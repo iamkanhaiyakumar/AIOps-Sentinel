@@ -12,7 +12,8 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr, StrictBool
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from services.demo_client import DemoClient, DemoUnavailable, parse_urls
-from services.monitor import Monitor, SERVICES
+from services.logs import configure_logging, log_requests, logger
+from services.monitor import SERVICES, Monitor
 from services.telemetry import provider_from_env, trace_app
 
 
@@ -54,8 +55,8 @@ def create_app(settings: Settings, tracing: TracerProvider | None = None) -> Fas
     @api.middleware("http")
     async def protect(request: Request, call_next):
         if request.method not in ("GET", "HEAD", "OPTIONS") and (
-            request.headers.get("x-sentinel") != "1" or
-            request.headers.get("sec-fetch-site", "same-origin") == "cross-site"
+            request.headers.get("x-sentinel") != "1"
+            or request.headers.get("sec-fetch-site", "same-origin") == "cross-site"
         ):
             return JSONResponse({"detail": "Invalid request origin"}, status_code=403)
         response = await call_next(request)
@@ -68,10 +69,13 @@ def create_app(settings: Settings, tracing: TracerProvider | None = None) -> Fas
 
     @api.exception_handler(SQLAlchemyError)
     async def unavailable(request, exc):
+        # The type only: driver messages can contain connection details.
+        logger.error("storage unavailable", extra={"fields": {"error": type(exc).__name__}})
         return JSONResponse({"detail": "Storage unavailable"}, status_code=503)
 
     @api.exception_handler(DemoUnavailable)
     async def demo_down(request, exc):
+        logger.warning("demo service unavailable", extra={"fields": {"demo_service": str(exc)}})
         return JSONResponse({"detail": f"Demo service {exc} unavailable"}, status_code=502)
 
     def current(request: Request):
@@ -105,8 +109,15 @@ def create_app(settings: Settings, tracing: TracerProvider | None = None) -> Fas
         token = store.login(body.username.lower(), body.password.get_secret_value())
         if not token:
             raise HTTPException(401, "Invalid username or password")
-        response.set_cookie("sentinel", token, httponly=True, secure=settings.secure_cookie,
-                            samesite="strict", max_age=28800, path="/api")
+        response.set_cookie(
+            "sentinel",
+            token,
+            httponly=True,
+            secure=settings.secure_cookie,
+            samesite="strict",
+            max_age=28800,
+            path="/api",
+        )
         return store.identity(token)
 
     @api.post("/api/auth/signup", status_code=201)
@@ -150,8 +161,10 @@ def create_app(settings: Settings, tracing: TracerProvider | None = None) -> Fas
             raise HTTPException(404, "Unknown service")
         tenant = user["tenant"]
         # Usernames and workspace ids stay out of telemetry.
-        with tracer.start_as_current_span("simulation.change", attributes={
-                "sentinel.service": service, "sentinel.fault": body.fault}) as span:
+        with tracer.start_as_current_span(
+            "simulation.change",
+            attributes={"sentinel.service": service, "sentinel.fault": body.fault},
+        ) as span:
             if demo:
                 with demo.lock(service, tenant):
                     demo.set_fault(service, tenant, body.fault)
@@ -163,16 +176,23 @@ def create_app(settings: Settings, tracing: TracerProvider | None = None) -> Fas
             span.set_attribute("sentinel.latency_ms", latency)
         return overview(user)
 
+    log_requests(api)
     trace_app(api, tracing)
     return api
 
 
 def factory():
+    configure_logging("sentinel-api")
     demo_urls = os.getenv("SENTINEL_DEMO_URLS")
-    return create_app(Settings.model_validate({
-        "database": os.getenv("SENTINEL_DB", "sentinel.db"),
-        "database_url": os.getenv("SENTINEL_DATABASE_URL") or None,
-        "secure_cookie": os.getenv("SENTINEL_SECURE_COOKIE", "false"),
-        "demo_urls": parse_urls(demo_urls) if demo_urls else None,
-        "threshold": os.getenv("LATENCY_MS", "500"),
-    }), provider_from_env("sentinel-api"))
+    return create_app(
+        Settings.model_validate(
+            {
+                "database": os.getenv("SENTINEL_DB", "sentinel.db"),
+                "database_url": os.getenv("SENTINEL_DATABASE_URL") or None,
+                "secure_cookie": os.getenv("SENTINEL_SECURE_COOKIE", "false"),
+                "demo_urls": parse_urls(demo_urls) if demo_urls else None,
+                "threshold": os.getenv("LATENCY_MS", "500"),
+            }
+        ),
+        provider_from_env("sentinel-api"),
+    )

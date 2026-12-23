@@ -5,10 +5,10 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 import uvicorn
+from conftest import HEADERS, OWNER
 from fastapi.testclient import TestClient
 
 from apps.api.main import create_app
-from conftest import HEADERS, OWNER
 from demo.service import FAULT_MS, PROFILES, create_service
 from services.demo_client import parse_urls
 from services.monitor import SERVICES
@@ -29,8 +29,14 @@ class Demo:
         self.start()
 
     def start(self):
-        self.server = uvicorn.Server(uvicorn.Config(
-            create_service(self.name, self.tracing), host="127.0.0.1", port=self.port, log_level="error"))
+        self.server = uvicorn.Server(
+            uvicorn.Config(
+                create_service(self.name, self.tracing),
+                host="127.0.0.1",
+                port=self.port,
+                log_level="error",
+            )
+        )
         self.thread = threading.Thread(target=self.server.run, daemon=True)
         self.thread.start()
         deadline = time.monotonic() + 10
@@ -53,8 +59,9 @@ def demos():
 
 @pytest.fixture
 def live(settings, demos):
-    app = create_app(settings.model_copy(
-        update={"demo_urls": {name: demo.url for name, demo in demos.items()}}))
+    app = create_app(
+        settings.model_copy(update={"demo_urls": {name: demo.url for name, demo in demos.items()}})
+    )
     with TestClient(app, headers=HEADERS) as c:
         assert c.post("/api/auth/signup", json=OWNER).status_code == 201
         yield c
@@ -124,7 +131,11 @@ def test_url_parsing():
     assert set(PROFILES) == set(SERVICES)
     good = "Payments=http://a:1/, Authentication=http://b:2,Users=http://c:3"
     assert parse_urls(good)["Payments"] == "http://a:1"
-    for bad in ("Payments=http://a:1", good + ",Other=http://d:4",
-                good + ",Users=http://e:5", good.replace("http://c:3", "file:///c")):
+    for bad in (
+        "Payments=http://a:1",
+        good + ",Other=http://d:4",
+        good + ",Users=http://e:5",
+        good.replace("http://c:3", "file:///c"),
+    ):
         with pytest.raises(ValueError):
             parse_urls(bad)

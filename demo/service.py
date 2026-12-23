@@ -1,4 +1,5 @@
 """Independent demo services. Each process serves one synthetic workload."""
+
 import threading
 import time
 from typing import Annotated
@@ -9,6 +10,7 @@ from fastapi.responses import JSONResponse
 from opentelemetry.sdk.trace import TracerProvider
 from pydantic import BaseModel, ConfigDict, StrictBool
 
+from services.logs import configure_logging, log_requests
 from services.telemetry import provider_from_env, trace_app
 
 # Synthetic processing time in milliseconds while healthy.
@@ -51,17 +53,24 @@ def create_service(name: str, tracing: TracerProvider | None = None) -> FastAPI:
             (faulty.add if body.fault else faulty.discard)(workspace)
         return {"service": name, "fault": body.fault}
 
+    log_requests(app)
     trace_app(app, tracing)
     return app
 
 
+def run_service(name: str) -> FastAPI:
+    process = f"demo-{name.lower()}"
+    configure_logging(process)
+    return create_service(name, provider_from_env(process))
+
+
 def payments() -> FastAPI:
-    return create_service("Payments", provider_from_env("demo-payments"))
+    return run_service("Payments")
 
 
 def authentication() -> FastAPI:
-    return create_service("Authentication", provider_from_env("demo-authentication"))
+    return run_service("Authentication")
 
 
 def users() -> FastAPI:
-    return create_service("Users", provider_from_env("demo-users"))
+    return run_service("Users")

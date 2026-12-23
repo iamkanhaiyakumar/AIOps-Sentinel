@@ -12,7 +12,7 @@
 
 ## 25 Dec — Observability
 
-- [x] 8. OpenTelemetry
+- [ ] 8. OpenTelemetry (traces done, Collector pending)
 - [ ] 9. Log ingestion
 - [ ] 10. Prometheus and Grafana
 - [ ] 11. Kafka streaming

@@ -12,6 +12,9 @@ SENTINEL_DEMO_URLS switches the API from fixed samples to measured latency; GET 
 ## Tracing
 services/telemetry.py builds one tracer provider per process and passes it in explicitly, so tests stay isolated. FastAPI and HTTPX instrumentation carry the W3C traceparent header from the API to the demo services. A simulation.change span records the service, fault and latency. Usernames, workspace ids, cookies and request bodies are not recorded; member URLs contain an opaque account id. Health checks are excluded. Local trace files use a synchronous exporter and are for development only; OTLP export is batched.
 
+## Logging
+services/logs.py formats process logs as JSON and replaces the Uvicorn access log, which would include raw paths. Requests are logged by route template. Storage errors log the exception type only, because driver messages can contain connection details. Unexpected errors include a traceback. Each line carries the active trace id, which task 9 can use to join logs with traces.
+
 ## Build progress page
 apps/web/app/progress reads TASKS.md, Git, trace files and health endpoints on the server. It needs no sign-in because it runs only under next dev on loopback; both the page and its data route return 404 in production. Simulation changes there cover all local workspaces but carry no workspace id.
 
@@ -20,5 +23,49 @@ Instrument demo services with OpenTelemetry. Route events through Kafka for vali
 Train on chronological splits of LogHub HDFS, BGL, Thunderbird and labelled simulations. Compare Isolation Forest and autoencoders, NLP classification, XGBoost and LSTM forecasting. Track drift and experiments in MLflow. Evaluate hybrid runbook retrieval with citations.
 LangGraph supervisor coordinates monitoring, investigation, root cause, knowledge, remediation and reporting. Require dry run, human approval, verification and rollback for sandbox actions. Add live logs, service map, incident timelines, copilot, model registry, analytics, integrations and administration.
 Release gates include automated tests, security review, CI, Kubernetes, demo recording and measured results. Targets only: anomaly F1 0.90, classification F1 0.85, prediction PR-AUC 0.80, retrieval Recall@5 0.85, cause top-3 0.80, p95 below 300 ms, alerts under 10 s, critical coverage at least 80%.
+
+## V1 scope from the project blueprint
+These items were agreed in the original blueprint. Task numbers refer to TASKS.md.
+
+### Pages
+| Page | Purpose | Task |
+|---|---|---|
+| Landing | Product introduction | 36 |
+| Login and signup | Authentication (built) | 5 |
+| Overview | Service health (first version built) | 36 |
+| Live monitoring | Real-time metrics | 37 |
+| Log explorer | Search and filter logs | 37 |
+| Service map | Service dependencies | 37 |
+| Incident center | Incident lifecycle | 38 |
+| Incident details | Timeline and investigation | 38 |
+| AI copilot | Conversational troubleshooting | 40 |
+| Root cause explorer | Evidence and probable causes | 38 |
+| Predictive analytics | Failure risk and forecasts | 41 |
+| Model registry | Versions and performance | 41 |
+| Knowledge base | Documentation and runbooks | 40 |
+| Automation center | Approved remediation | 38 |
+| Reports | Incident reports | 41 |
+| Integrations | External connections | 42 |
+| Settings | Users, roles and preferences (members built) | 42 |
+
+The design system uses shadcn/ui on Tailwind.
+
+### AI and data
+- Severity prediction and incident classification compare Random Forest with text embeddings (19).
+- Statistical baseline alongside Isolation Forest (18).
+- RAG adds reranking to hybrid retrieval and returns citations (31).
+- Engineer feedback on resolved incidents feeds a retraining pipeline, with drift checks (28).
+- DVC versions datasets and MLflow tracks models (15, 21).
+- The fault simulator covers CPU, memory, database latency, connection failures and application errors, and labels each incident with its true cause (13).
+
+### Delivery
+- The OpenTelemetry Collector receives traces, metrics and logs (8).
+- AWS is the proposed cloud target. Spending needs approval first (50).
+- Swagger API documentation, technical report, demo video and interview notes ship with the release (54 to 56).
+
+## Decisions that differ from the blueprint
+- Sessions use random tokens in HttpOnly cookies, with only a hash stored, instead of JWT. Logout and role changes take effect at once.
+- The demo services share one parameterised module but run as separate processes, instead of three copies in separate folders.
+- Folders such as ai/ml, ai/rag and infrastructure/kubernetes are created with their first working code, not as empty placeholders.
 
 Sign up to create an isolated workspace. Admins can create viewers and operators. Only operators and admins can change simulations. Send X-Sentinel header value 1 for writes. Sessions expire after eight hours.

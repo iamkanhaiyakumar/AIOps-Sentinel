@@ -16,15 +16,19 @@ def parse_urls(value: str) -> dict[str, str]:
     """Parse 'Payments=http://host:port,...'. Every known service must be listed once."""
     pairs = [item.strip().partition("=") for item in value.split(",") if item.strip()]
     urls = {name.strip(): url.strip().rstrip("/") for name, _, url in pairs}
-    if (len(pairs) != len(urls) or set(urls) != set(SERVICES)
-            or not all(u.startswith(("http://", "https://")) for u in urls.values())):
+    if (
+        len(pairs) != len(urls)
+        or set(urls) != set(SERVICES)
+        or not all(u.startswith(("http://", "https://")) for u in urls.values())
+    ):
         raise ValueError("Demo URLs must map each of: " + ", ".join(SERVICES))
     return urls
 
 
 class DemoClient:
-    def __init__(self, urls: dict[str, str], timeout: float = 5,
-                 tracing: TracerProvider | None = None):
+    def __init__(
+        self, urls: dict[str, str], timeout: float = 5, tracing: TracerProvider | None = None
+    ):
         self.urls = urls
         self.http = httpx.Client(timeout=timeout, trust_env=False)
         if tracing:
@@ -47,8 +51,9 @@ class DemoClient:
 
     def _send(self, method: str, service: str, path: str, tenant: str, **kwargs) -> None:
         try:
-            self.http.request(method, self.urls[service] + path,
-                              headers={"X-Workspace": tenant}, **kwargs).raise_for_status()
+            self.http.request(
+                method, self.urls[service] + path, headers={"X-Workspace": tenant}, **kwargs
+            ).raise_for_status()
         except httpx.HTTPError as exc:
             raise DemoUnavailable(service) from exc
 
