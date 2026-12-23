@@ -1,0 +1,22 @@
+# Runs the test suite against the PostgreSQL and Redis containers, in a separate test database.
+$ErrorActionPreference = 'Stop'
+Set-Location $PSScriptRoot
+$names = 'SENTINEL_DATABASE_URL', 'SENTINEL_REDIS_URL', 'SENTINEL_TEST_URL', 'SENTINEL_TEST_REDIS_URL'
+$before = @{}
+$names | ForEach-Object { $before[$_] = [Environment]::GetEnvironmentVariable($_) }
+try {
+    . ./start-infra.ps1
+    $found = docker compose exec -T postgres psql -U sentinel -d sentinel -tAc "SELECT 1 FROM pg_database WHERE datname='sentinel_test'"
+    if ($LASTEXITCODE) { throw 'PostgreSQL is not reachable' }
+    if ($found -ne '1') {
+        docker compose exec -T postgres createdb -U sentinel sentinel_test
+        if ($LASTEXITCODE) { throw 'Could not create the test database' }
+    }
+    $env:SENTINEL_TEST_URL = $env:SENTINEL_DATABASE_URL -replace '/sentinel$', '/sentinel_test'
+    $env:SENTINEL_TEST_REDIS_URL = $env:SENTINEL_REDIS_URL -replace '/0$', '/1'
+    python -m pytest -q @args
+    $code = $LASTEXITCODE
+} finally {
+    $names | ForEach-Object { [Environment]::SetEnvironmentVariable($_, $before[$_]) }
+}
+exit $code

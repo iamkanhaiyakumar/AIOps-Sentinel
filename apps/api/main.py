@@ -18,9 +18,11 @@ from pydantic import (
     StrictBool,
     field_validator,
 )
+from redis.exceptions import RedisError
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from services.demo_client import DemoClient, DemoUnavailable, parse_urls
+from services.locks import ProcessLocks, RedisLocks
 from services.log_store import PAGE, LogStore
 from services.logs import configure_logging, log_requests, logger
 from services.monitor import SERVICES, Monitor
@@ -35,6 +37,7 @@ TraceId = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
 class Settings(BaseModel):
     database: Path = Path("sentinel.db")
     database_url: SecretStr | None = None
+    redis_url: SecretStr | None = None
     threshold: int = Field(default=500, ge=150, le=1500)
     secure_cookie: bool = False
     demo_urls: dict[str, str] | None = None
@@ -97,7 +100,12 @@ def create_app(settings: Settings, tracing: TracerProvider | None = None) -> Fas
     logs = LogStore(store.engine)
     api.state.store = store
     api.state.logs = logs
-    demo = DemoClient(settings.demo_urls, tracing=tracing) if settings.demo_urls else None
+    redis = settings.redis_url
+    locks = RedisLocks(redis.get_secret_value()) if redis else ProcessLocks()
+    api.state.locks = locks
+    demo = (
+        DemoClient(settings.demo_urls, tracing=tracing, locks=locks) if settings.demo_urls else None
+    )
     tracer = (tracing or trace.NoOpTracerProvider()).get_tracer("sentinel.api")
 
     @api.middleware("http")
@@ -124,6 +132,11 @@ def create_app(settings: Settings, tracing: TracerProvider | None = None) -> Fas
         # The type only: driver messages can contain connection details.
         logger.error("storage unavailable", extra={"fields": {"error": type(exc).__name__}})
         return JSONResponse({"detail": "Storage unavailable"}, status_code=503)
+
+    @api.exception_handler(RedisError)
+    async def coordination_down(request, exc):
+        logger.error("redis unavailable", extra={"fields": {"error": type(exc).__name__}})
+        return JSONResponse({"detail": "Coordination unavailable"}, status_code=503)
 
     @api.exception_handler(DemoUnavailable)
     async def demo_down(request, exc):
@@ -160,6 +173,7 @@ def create_app(settings: Settings, tracing: TracerProvider | None = None) -> Fas
     @api.get("/health/ready")
     def ready():
         store.snapshot("health")
+        locks.check()
         return {"status": "ready"}
 
     @api.post("/api/auth/login")
@@ -279,6 +293,7 @@ def factory():
             {
                 "database": os.getenv("SENTINEL_DB", "sentinel.db"),
                 "database_url": os.getenv("SENTINEL_DATABASE_URL") or None,
+                "redis_url": os.getenv("SENTINEL_REDIS_URL") or None,
                 "secure_cookie": os.getenv("SENTINEL_SECURE_COOKIE", "false"),
                 "demo_urls": parse_urls(demo_urls) if demo_urls else None,
                 "ingest_token": os.getenv("SENTINEL_INGEST_TOKEN") or None,

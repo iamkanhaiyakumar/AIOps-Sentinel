@@ -3,6 +3,8 @@ import json
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
+from services.schema import schema_change
+
 RETAINED = 5000
 PAGE = 100
 
@@ -14,7 +16,7 @@ class LogStore:
         self.engine = engine
         self.retained = retained
         key = "SERIAL" if engine.dialect.name == "postgresql" else "INTEGER"
-        with engine.begin() as db:
+        with schema_change(engine) as db:
             db.execute(
                 text(f"""CREATE TABLE IF NOT EXISTS logs(
                     seq {key} PRIMARY KEY, id TEXT NOT NULL, tenant TEXT NOT NULL,

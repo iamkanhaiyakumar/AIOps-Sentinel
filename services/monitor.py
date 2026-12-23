@@ -7,7 +7,9 @@ from uuid import uuid4
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine import URL
+from sqlalchemy.engine import URL, make_url
+
+from services.schema import schema_change
 
 SERVICES = {"Payments": 124, "Authentication": 62, "Users": 83}
 passwords = PasswordHasher()
@@ -20,14 +22,18 @@ def digest(token: str) -> str:
 
 class Monitor:
     def __init__(self, path: Path, threshold: int, url: str | None = None):
+        target = make_url(url) if url else URL.create("sqlite", database=str(path))
+        postgres = target.get_backend_name() == "postgresql"
         self.engine = create_engine(
-            url or URL.create("sqlite", database=str(path)),
+            target,
+            # Without a limit, requests hang instead of failing while PostgreSQL is down.
+            connect_args={"connect_timeout": 3} if postgres else {},
             pool_pre_ping=True,
             hide_parameters=True,
         )
         self.threshold = threshold
-        key = "SERIAL" if self.engine.dialect.name == "postgresql" else "INTEGER"
-        with self.engine.begin() as db:
+        key = "SERIAL" if postgres else "INTEGER"
+        with schema_change(self.engine) as db:
             for sql in [
                 """CREATE TABLE IF NOT EXISTS accounts(
                     id TEXT PRIMARY KEY, tenant TEXT NOT NULL, username TEXT UNIQUE NOT NULL,

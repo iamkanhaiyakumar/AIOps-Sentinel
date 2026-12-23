@@ -1,19 +1,26 @@
+name: aiops-sentinel
 services:
   postgres:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: sentinel
       POSTGRES_DB: sentinel
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local password in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run start-infra.ps1 or set a local password in .env}
     volumes: ["db:/var/lib/postgresql/data"]
-    ports: ["127.0.0.1:5432:5432"]
+    # 5433 leaves the usual port free for a PostgreSQL installed on the machine.
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5433}:5432"]
+    mem_limit: 256m
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "sentinel"]
+      # -h avoids the socket-only server that runs briefly during first setup.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "sentinel"]
       interval: 5s
       retries: 10
   redis:
     image: redis:7-alpine
-    ports: ["127.0.0.1:6379:6379"]
+    # Transient state only, so nothing is written to disk.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
+    ports: ["127.0.0.1:${REDIS_PORT:-6379}:6379"]
+    mem_limit: 96m
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s

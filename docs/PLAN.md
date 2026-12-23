@@ -7,7 +7,14 @@ Next.js proxies requests to FastAPI. GET /api/overview returns threshold in mill
 PostgreSQL or SQLite and a partial unique index keep a single open incident per service across restarts. Without demo services, samples are fixed. No external system is touched.
 
 ## Demo services
-SENTINEL_DEMO_URLS switches the API from fixed samples to measured latency; GET /api/overview reports which one in source ("simulated" or "measured"). A simulation change sets the fault on the demo service, times one GET /work round trip and records it. Faults are scoped by an X-Workspace header so tenants stay isolated. Fault, probe and record run under a lock per tenant and service, because a slow faulty probe could otherwise reopen an incident after recovery. The lock is in process, so run one API worker. If a demo service fails, the API returns 502 and records nothing. Demo services have no authentication and must stay on loopback.
+SENTINEL_DEMO_URLS switches the API from fixed samples to measured latency; GET /api/overview reports which one in source ("simulated" or "measured"). A simulation change sets the fault on the demo service, times one GET /work round trip and records it. Faults are scoped by an X-Workspace header so tenants stay isolated. Fault, probe and record run under a lock per tenant and service, because a slow faulty probe could otherwise reopen an incident after recovery. The lock is in process by default, so run one API worker unless SENTINEL_REDIS_URL is set. If a demo service fails, the API returns 502 and records nothing. Demo services have no authentication and must stay on loopback.
+
+## Docker, PostgreSQL and Redis
+docker-compose.yml runs PostgreSQL 16 and Redis 7 on loopback with memory limits. PostgreSQL uses host port 5433, because 5432 is often taken by an installed server. The local Redis has no password and must stay on loopback.
+
+With SENTINEL_REDIS_URL, services/locks.py keeps the simulation lock in Redis, so several API processes can share a workspace. A lock expires after 30 seconds in case its holder dies; a change takes at most two 5 second demo calls. If Redis is down, simulation changes and /health/ready return 503, while sign-in and reads keep working. Redis holds no lasting data, so it writes nothing to disk. Sessions stay in PostgreSQL.
+
+Table creation runs under a PostgreSQL advisory lock, because two processes starting on an empty database could otherwise collide. Connections time out after 3 seconds, so an unavailable database gives 503 instead of a hanging request.
 
 ## Tracing
 services/telemetry.py builds one tracer provider per process and passes it in explicitly, so tests stay isolated. FastAPI and HTTPX instrumentation carry the W3C traceparent header from the API to the demo services. A simulation.change span records the service, fault and latency. Usernames, workspace ids, cookies and request bodies are not recorded; member URLs contain an opaque account id. Health checks are excluded. Local trace files use a synchronous exporter and are for development only; OTLP export is batched.

@@ -1,10 +1,11 @@
-import threading
 import time
+from contextlib import AbstractContextManager
 
 import httpx
 from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
 from opentelemetry.sdk.trace import TracerProvider
 
+from services.locks import Locks, ProcessLocks
 from services.monitor import SERVICES
 
 
@@ -27,18 +28,22 @@ def parse_urls(value: str) -> dict[str, str]:
 
 class DemoClient:
     def __init__(
-        self, urls: dict[str, str], timeout: float = 5, tracing: TracerProvider | None = None
+        self,
+        urls: dict[str, str],
+        timeout: float = 5,
+        tracing: TracerProvider | None = None,
+        locks: Locks | None = None,
     ):
         self.urls = urls
         self.http = httpx.Client(timeout=timeout, trust_env=False)
         if tracing:
             # Sends traceparent, so the demo service joins the caller's trace.
             HTTPXClientInstrumentor.instrument_client(self.http, tracer_provider=tracing)
-        self._locks: dict[tuple[str, str], threading.Lock] = {}
+        self.locks = locks or ProcessLocks()
 
-    def lock(self, service: str, tenant: str) -> threading.Lock:
+    def lock(self, service: str, tenant: str) -> AbstractContextManager:
         """Serialise fault, probe and record, so a slow probe cannot reopen a restored service."""
-        return self._locks.setdefault((service, tenant), threading.Lock())
+        return self.locks.hold(f"{tenant}:{service}")
 
     def set_fault(self, service: str, tenant: str, fault: bool) -> None:
         self._send("PUT", service, "/fault", tenant, json={"fault": fault})
