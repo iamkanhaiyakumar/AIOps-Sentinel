@@ -3,18 +3,18 @@ import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
+from conftest import HEADERS, OWNER
 from fastapi.testclient import TestClient
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import StatusCode
+from test_demo import Demo
 
 from apps.api.main import Settings, create_app
-from conftest import HEADERS, OWNER
 from demo.service import create_service
 from services.telemetry import provider_from_env
-from test_demo import Demo
 
 SIM = "/api/simulation/Users"
 VARIABLES = ("OTEL_EXPORTER_OTLP_ENDPOINT", "SENTINEL_TRACE_DIR")
@@ -77,8 +77,9 @@ def test_no_identity_or_secrets_in_spans(traced):
     user = client.get("/api/auth/me").json()
     client.post("/api/auth/login", json=OWNER)
     client.put(SIM, json={"fault": False})
-    dump = "".join(s.to_json() for s in (*api_spans.get_finished_spans(),
-                                         *demo_spans.get_finished_spans()))
+    dump = "".join(
+        s.to_json() for s in (*api_spans.get_finished_spans(), *demo_spans.get_finished_spans())
+    )
     assert "/api/auth/login" in dump
     for private in (OWNER["password"], client.cookies["sentinel"], user["tenant"], user["id"]):
         assert private not in dump

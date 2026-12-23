@@ -12,3 +12,4 @@ node_modules/
 
 .local-postgres/
 traces/
+.local-status.json

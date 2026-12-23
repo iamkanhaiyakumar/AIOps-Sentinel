@@ -32,11 +32,28 @@ $env:SENTINEL_DEMO_URLS = "Payments=http://127.0.0.1:8771,Authentication=http://
 
 The dashboard then shows "Latency measured from demo services". See [demo](demo/README.md).
 
+### Tests and code style
+From the repository root:
+
+```powershell
+.\.venv\Scripts\python -m pytest -q
+.\.venv\Scripts\python -m ruff check .
+.\.venv\Scripts\python -m ruff format .
+```
+
+Unit tests are in tests/unit and API tests in tests/integration. Set `SENTINEL_TEST_URL` to a disposable PostgreSQL database to run the storage tests there too. tests/e2e/browser_flow.py is run by hand against a disposable local app.
+
+### Logs
+The API and demo services write one JSON object per line to stderr, with method, route template, status, duration and trace id. Raw paths, usernames and workspace ids are left out, and successful health checks are not logged.
+
 ### Traces
 Set one or both variables in the API and demo service terminals before starting them. Tracing is off otherwise.
 
 - `SENTINEL_TRACE_DIR=traces` writes one JSON line per span to `traces/<service>.jsonl`. Files are replaced on each start and ignored by Git.
 - `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318` sends spans to an OpenTelemetry collector over HTTP.
+
+### Build progress page
+With `npm run dev`, open `/progress` to see current work, running services, recent simulation changes, uncommitted files, commits and the roadmap. It refreshes every 3 seconds and does not exist in production builds. "Working on now" reads the optional, Git-ignored `.local-status.json`: `{"title": "...", "updated": "<ISO time>", "steps": [{"text": "...", "state": "done|active|pending"}]}`.
 
 Optional infrastructure: copy .env.example to .env, set a private POSTGRES_PASSWORD and run docker compose up -d. Set SENTINEL_DATABASE_URL to a postgresql+psycopg URL for PostgreSQL. Otherwise the Python entry point uses SQLite. Redis integration is pending. Set SENTINEL_DB or LATENCY_MS in the API process environment to override defaults.
 

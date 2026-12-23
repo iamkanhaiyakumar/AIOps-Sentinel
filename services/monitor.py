@@ -20,8 +20,11 @@ def digest(token: str) -> str:
 
 class Monitor:
     def __init__(self, path: Path, threshold: int, url: str | None = None):
-        self.engine = create_engine(url or URL.create("sqlite", database=str(path)),
-                                    pool_pre_ping=True, hide_parameters=True)
+        self.engine = create_engine(
+            url or URL.create("sqlite", database=str(path)),
+            pool_pre_ping=True,
+            hide_parameters=True,
+        )
         self.threshold = threshold
         key = "SERIAL" if self.engine.dialect.name == "postgresql" else "INTEGER"
         with self.engine.begin() as db:
@@ -47,13 +50,18 @@ class Monitor:
     def create_user(self, username: str, password: str, tenant: str, role: str) -> None:
         hashed = passwords.hash(password)
         with self.engine.begin() as db:
-            db.execute(text("INSERT INTO accounts VALUES (:id,:tenant,:name,:hash,:role)"),
-                       dict(id=uuid4().hex, tenant=tenant, name=username, hash=hashed, role=role))
+            db.execute(
+                text("INSERT INTO accounts VALUES (:id,:tenant,:name,:hash,:role)"),
+                dict(id=uuid4().hex, tenant=tenant, name=username, hash=hashed, role=role),
+            )
 
     def login(self, username: str, password: str) -> str | None:
         with self.engine.connect() as db:
-            row = db.execute(text("SELECT * FROM accounts WHERE username=:name"),
-                             dict(name=username)).mappings().first()
+            row = (
+                db.execute(text("SELECT * FROM accounts WHERE username=:name"), dict(name=username))
+                .mappings()
+                .first()
+            )
         try:
             passwords.verify(row["password_hash"] if row else dummy, password)
         except VerifyMismatchError:
@@ -64,15 +72,23 @@ class Monitor:
         now = int(time.time())
         with self.engine.begin() as db:
             db.execute(text("DELETE FROM sessions WHERE expires<=:now"), dict(now=now))
-            db.execute(text("INSERT INTO sessions VALUES (:d,:id,:exp)"),
-                       dict(d=digest(token), id=row["id"], exp=now+28800))
+            db.execute(
+                text("INSERT INTO sessions VALUES (:d,:id,:exp)"),
+                dict(d=digest(token), id=row["id"], exp=now + 28800),
+            )
         return token
 
     def identity(self, token: str) -> dict | None:
         with self.engine.connect() as db:
-            row = db.execute(text("""SELECT id,tenant,username,role FROM accounts
+            row = (
+                db.execute(
+                    text("""SELECT id,tenant,username,role FROM accounts
                 JOIN sessions ON account=id WHERE digest=:d AND expires>:now"""),
-                dict(d=digest(token), now=int(time.time()))).mappings().first()
+                    dict(d=digest(token), now=int(time.time())),
+                )
+                .mappings()
+                .first()
+            )
             return dict(row) if row else None
 
     def logout(self, token: str) -> None:
@@ -81,37 +97,69 @@ class Monitor:
 
     def members(self, tenant: str) -> list[dict]:
         with self.engine.connect() as db:
-            return [dict(r) for r in db.execute(text(
-                "SELECT id,username,role FROM accounts WHERE tenant=:t ORDER BY username"),
-                dict(t=tenant)).mappings()]
+            return [
+                dict(r)
+                for r in db.execute(
+                    text("SELECT id,username,role FROM accounts WHERE tenant=:t ORDER BY username"),
+                    dict(t=tenant),
+                ).mappings()
+            ]
 
     def change_role(self, tenant: str, uid: str, role: str) -> bool:
         with self.engine.begin() as db:
-            return db.execute(text("""UPDATE accounts SET role=:role
+            return (
+                db.execute(
+                    text("""UPDATE accounts SET role=:role
                 WHERE tenant=:t AND id=:id AND role!='admin'"""),
-                dict(t=tenant, id=uid, role=role)).rowcount == 1
+                    dict(t=tenant, id=uid, role=role),
+                ).rowcount
+                == 1
+            )
 
     def sample(self, service: str, latency: int, tenant: str) -> None:
         with self.engine.begin() as db:
-            sql = ("""INSERT INTO tenant_incidents(tenant,service,latency,opened)
+            sql = (
+                """INSERT INTO tenant_incidents(tenant,service,latency,opened)
                     VALUES(:t,:s,:ms,:now) ON CONFLICT DO NOTHING"""
-                   if latency >= self.threshold else
-                   """UPDATE tenant_incidents SET resolved=:now
-                    WHERE tenant=:t AND service=:s AND resolved IS NULL""")
+                if latency >= self.threshold
+                else """UPDATE tenant_incidents SET resolved=:now
+                    WHERE tenant=:t AND service=:s AND resolved IS NULL"""
+            )
             db.execute(text(sql), dict(t=tenant, s=service, ms=latency, now=int(time.time())))
-            db.execute(text("""INSERT INTO latest_latency VALUES(:t,:s,:ms)
+            db.execute(
+                text("""INSERT INTO latest_latency VALUES(:t,:s,:ms)
                 ON CONFLICT(tenant,service) DO UPDATE SET latency=excluded.latency"""),
-                dict(t=tenant, s=service, ms=latency))
+                dict(t=tenant, s=service, ms=latency),
+            )
 
     def snapshot(self, tenant: str) -> dict:
         with self.engine.connect() as db:
-            rows = [dict(r) for r in db.execute(text("""
+            rows = [
+                dict(r)
+                for r in db.execute(
+                    text("""
                 SELECT id,service,latency,opened,resolved FROM tenant_incidents
                 WHERE tenant=:t ORDER BY (resolved IS NULL) DESC,id DESC LIMIT 50"""),
-                dict(t=tenant)).mappings()]
-            latest = {r.service: r.latency for r in db.execute(text(
-                "SELECT service,latency FROM latest_latency WHERE tenant=:t"), dict(t=tenant))}
+                    dict(t=tenant),
+                ).mappings()
+            ]
+            latest = {
+                r.service: r.latency
+                for r in db.execute(
+                    text("SELECT service,latency FROM latest_latency WHERE tenant=:t"),
+                    dict(t=tenant),
+                )
+            }
         active = {r["service"]: r["latency"] for r in rows if r["resolved"] is None}
-        return {"threshold": self.threshold, "incidents": rows,
-                "services": [{"name": name, "latency": latest.get(name, active.get(name, ms)),
-                              "fault": name in active} for name, ms in SERVICES.items()]}
+        return {
+            "threshold": self.threshold,
+            "incidents": rows,
+            "services": [
+                {
+                    "name": name,
+                    "latency": latest.get(name, active.get(name, ms)),
+                    "fault": name in active,
+                }
+                for name, ms in SERVICES.items()
+            ],
+        }
