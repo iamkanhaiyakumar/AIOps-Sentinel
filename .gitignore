@@ -1,0 +1,13 @@
+.venv/
+*.db*
+.env
+.env.local
+__pycache__/
+.pytest_cache/
+node_modules/
+.next/
+*.tsbuildinfo
+*.log
+.ruff_cache/
+
+.local-postgres/
