@@ -38,6 +38,9 @@ class Monitor:
                     latency INTEGER NOT NULL, opened BIGINT NOT NULL, resolved BIGINT)""",
                 """CREATE UNIQUE INDEX IF NOT EXISTS active_per_tenant
                    ON tenant_incidents(tenant,service) WHERE resolved IS NULL""",
+                """CREATE TABLE IF NOT EXISTS latest_latency(
+                    tenant TEXT NOT NULL, service TEXT NOT NULL, latency INTEGER NOT NULL,
+                    PRIMARY KEY(tenant,service))""",
             ]:
                 db.execute(text(sql))
 
@@ -96,6 +99,9 @@ class Monitor:
                    """UPDATE tenant_incidents SET resolved=:now
                     WHERE tenant=:t AND service=:s AND resolved IS NULL""")
             db.execute(text(sql), dict(t=tenant, s=service, ms=latency, now=int(time.time())))
+            db.execute(text("""INSERT INTO latest_latency VALUES(:t,:s,:ms)
+                ON CONFLICT(tenant,service) DO UPDATE SET latency=excluded.latency"""),
+                dict(t=tenant, s=service, ms=latency))
 
     def snapshot(self, tenant: str) -> dict:
         with self.engine.connect() as db:
@@ -103,7 +109,9 @@ class Monitor:
                 SELECT id,service,latency,opened,resolved FROM tenant_incidents
                 WHERE tenant=:t ORDER BY (resolved IS NULL) DESC,id DESC LIMIT 50"""),
                 dict(t=tenant)).mappings()]
+            latest = {r.service: r.latency for r in db.execute(text(
+                "SELECT service,latency FROM latest_latency WHERE tenant=:t"), dict(t=tenant))}
         active = {r["service"]: r["latency"] for r in rows if r["resolved"] is None}
         return {"threshold": self.threshold, "incidents": rows,
-                "services": [{"name": name, "latency": active.get(name, ms),
+                "services": [{"name": name, "latency": latest.get(name, active.get(name, ms)),
                               "fault": name in active} for name, ms in SERVICES.items()]}

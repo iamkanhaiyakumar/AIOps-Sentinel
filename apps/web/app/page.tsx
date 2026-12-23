@@ -4,7 +4,7 @@ import {useState,useEffect,useRef} from 'react'
 import {Access,User} from './access'
 
 type Service={name:string,latency:number,fault:boolean}
-type Overview={threshold:number,services:Service[],incidents:{
+type Overview={threshold:number,source:'measured'|'simulated',services:Service[],incidents:{
  id:number,service:string,latency:number,opened:number,resolved:number|null
 }[]}
 export default function Page(){
@@ -14,14 +14,19 @@ function Dashboard({user}:{user:User}){
  const [data,setData]=useState<Overview>()
  const [busy,setBusy]=useState(false)
  const [error,setError]=useState(false)
+ const [notice,setNotice]=useState('')
  const version=useRef(0)
  async function sync(service?:Service){
   const id=++version.current
-  if(service)setBusy(true)
+  if(service){setBusy(true);setNotice('')}
   try{
    const res=service?await fetch('/api/simulation/'+service.name,{
     method:'PUT',headers:{'X-Sentinel':'1','Content-Type':'application/json'},body:JSON.stringify({fault:!service.fault})
    }):await fetch('/api/overview',{cache:'no-store'})
+   if(service&&res.status===502){
+    setNotice((await res.json()).detail+'. No measurement was recorded.')
+    return
+   }
    if(!res.ok)throw Error()
    const snapshot=await res.json()
    if(id===version.current){setData(snapshot);setError(false)}
@@ -42,9 +47,10 @@ function Dashboard({user}:{user:User}){
   </header>
   <h1 className="mt-12 text-4xl tracking-tight font-semibold">Service overview</h1>
   {error&&<p role="alert" className="warn">API unavailable. Data may be stale. Retrying…</p>}
+  {notice&&<p role="alert" className="warn">{notice}</p>}
   {!data&&!error&&<p>Connecting…</p>}
   {data&&<>
-   <p className="mt-3 mb-8">Simulated latency · Alert at {data.threshold} ms · Refreshes every 5 seconds</p>
+   <p className="mt-3 mb-8">{data.source==='measured'?'Latency measured from demo services':'Simulated latency'} · Alert at {data.threshold} ms · Refreshes every 5 seconds</p>
    <div className="grid sm:grid-cols-3 gap-4">
     {data.services.map(s=><section key={s.name}>
      <div className="flex justify-between flex-wrap gap-2"><b>{s.name}</b><span className={s.fault?'warn':''}>● {s.fault?'Degraded':'Healthy'}</span></div>

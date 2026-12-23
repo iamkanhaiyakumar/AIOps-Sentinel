@@ -1,0 +1,63 @@
+"""Independent demo services. Each process serves one synthetic workload."""
+import threading
+import time
+from typing import Annotated
+
+from fastapi import FastAPI, Header, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, StrictBool
+
+# Synthetic processing time in milliseconds while healthy.
+PROFILES = {"Payments": 124, "Authentication": 62, "Users": 83}
+FAULT_MS = 1820
+
+Workspace = Annotated[str, Header(alias="X-Workspace", pattern=r"^[a-zA-Z0-9_-]{1,64}$")]
+
+
+class Fault(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    fault: StrictBool
+
+
+def create_service(name: str) -> FastAPI:
+    base = PROFILES[name]
+    app = FastAPI(title=f"Demo {name}", version="0.1.0")
+    # Faults are scoped to a workspace and held in memory: a restart clears them.
+    faulty: set[str] = set()
+    guard = threading.Lock()
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(request: Request, exc: RequestValidationError):
+        return JSONResponse({"detail": "Invalid input"}, status_code=422)
+
+    @app.get("/health/live")
+    def live():
+        return {"status": "ok", "service": name}
+
+    @app.get("/work")
+    def work(workspace: Workspace):
+        with guard:
+            slow = workspace in faulty
+        time.sleep((FAULT_MS if slow else base) / 1000)
+        return {"service": name, "status": "completed"}
+
+    @app.put("/fault")
+    def fault(body: Fault, workspace: Workspace):
+        with guard:
+            (faulty.add if body.fault else faulty.discard)(workspace)
+        return {"service": name, "fault": body.fault}
+
+    return app
+
+
+def payments() -> FastAPI:
+    return create_service("Payments")
+
+
+def authentication() -> FastAPI:
+    return create_service("Authentication")
+
+
+def users() -> FastAPI:
+    return create_service("Users")

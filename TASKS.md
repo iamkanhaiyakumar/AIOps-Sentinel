@@ -7,7 +7,7 @@
 - [x] 3. Python and Next.js workspaces
 - [ ] 4. Docker, PostgreSQL and Redis
 - [x] 5. Authentication and RBAC
-- [ ] 6. Demo microservices
+- [x] 6. Demo microservices
 - [ ] 7. Foundation integration suite
 
 ## 25 Dec — Observability
