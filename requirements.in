@@ -7,3 +7,7 @@ ruff>=0.11,<1
 SQLAlchemy>=2.0.30,<3
 psycopg[binary]>=3.2,<4
 argon2-cffi>=23,<26
+opentelemetry-sdk>=1.41,<2
+opentelemetry-exporter-otlp-proto-http>=1.41,<2
+opentelemetry-instrumentation-fastapi>=0.62b0,<1
+opentelemetry-instrumentation-httpx>=0.62b0,<1

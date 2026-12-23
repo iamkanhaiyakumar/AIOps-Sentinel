@@ -1,5 +1,5 @@
 # AIOps Sentinel
-Local incident monitoring sandbox for Windows, Python 3.11 and Node 22. The first milestone demonstrates threshold detection, deduplication and recovery. All services are simulated.
+Local incident monitoring sandbox for Windows, Python 3.11 and Node 22. The first milestone demonstrates threshold detection, deduplication and recovery. Latency is simulated in process, or measured from local demo services.
 
 ## Run locally
 From the repository root, in PowerShell with registry access:
@@ -21,6 +21,22 @@ npm start
 ```
 
 Open http://127.0.0.1:3000 and create a workspace. Select **Simulate latency spike**. Verify one incident appears. Select **Restore service** and check its resolved status. API explorer at http://127.0.0.1:8765/docs. Keep both services on loopback. Use the admin panel to add viewers or operators.
+
+### Demo services
+By default latency is simulated. To measure it from three separate local processes, run `.\start-demo.ps1` in its own terminal, then start the API in another one with:
+
+```powershell
+$env:SENTINEL_DEMO_URLS = "Payments=http://127.0.0.1:8771,Authentication=http://127.0.0.1:8772,Users=http://127.0.0.1:8773"
+.\.venv\Scripts\python -m uvicorn apps.api.main:factory --factory --port 8765
+```
+
+The dashboard then shows "Latency measured from demo services". See [demo](demo/README.md).
+
+### Traces
+Set one or both variables in the API and demo service terminals before starting them. Tracing is off otherwise.
+
+- `SENTINEL_TRACE_DIR=traces` writes one JSON line per span to `traces/<service>.jsonl`. Files are replaced on each start and ignored by Git.
+- `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318` sends spans to an OpenTelemetry collector over HTTP.
 
 Optional infrastructure: copy .env.example to .env, set a private POSTGRES_PASSWORD and run docker compose up -d. Set SENTINEL_DATABASE_URL to a postgresql+psycopg URL for PostgreSQL. Otherwise the Python entry point uses SQLite. Redis integration is pending. Set SENTINEL_DB or LATENCY_MS in the API process environment to override defaults.
 

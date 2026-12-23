@@ -1,3 +1,14 @@
+# 23 Dec 2026 - OpenTelemetry tracing milestone
+6/56 verified. Tasks 1, 2, 3, 5, 6 and 8 complete. The API and demo services emit OpenTelemetry traces, and one simulation change produces a single trace across processes.
+Pytest covers propagation, error status, private data, file export and OTLP over HTTP against a local test receiver. A cross-process trace was also checked with separately running services.
+No real collector was tested because Docker is unavailable. Metrics belong to task 10 and log ingestion to task 9. Database queries and the browser are not traced.
+
+# 23 Dec 2026 - Demo microservices milestone
+5/56 verified. Tasks 1, 2, 3, 5 and 6 complete. Payments, Authentication and Users run as separate processes; incidents use measured round-trip latency.
+25 pytest checks passed across SQLite and PostgreSQL 18, using demo services on real loopback sockets. Type check and Next.js production build passed. Chromium RBAC flow and demo outage flow passed against start-demo.ps1.
+Task 4 stays open: Docker and a Redis server are not installed on this machine. Ruff is not installed, so formatting was not checked. Task 7 waits for task 4.
+Probes run only when a user simulates or restores. Continuous probing is not implemented.
+
 # 23 Dec 2026 - Authentication milestone
 4/56 verified. Tasks 1, 2, 3 and 5 complete. PostgreSQL 18 and SQLite tested. GitHub main verified at e3d93ef. Docker and Redis pending.
 15 pytest checks passed. Next.js production build and Chromium signup, member management, role changes, simulation and logout passed.
