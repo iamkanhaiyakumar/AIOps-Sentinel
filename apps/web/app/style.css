@@ -1,0 +1,13 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+body{background:radial-gradient(ellipse at 80% 0%,#103035,transparent 50%),#080f19;color:#f2f6fa;min-height:100vh;font-family:Arial,sans-serif}
+section{background:#101c2a;border:1px solid #24364a;border-radius:16px;padding:24px}
+p,small{color:#a2b4c8}
+small,span{font:13px monospace}
+span{color:#64edd0}
+.warn{color:#ff9778}
+button{background:#1b3042;border:1px solid #344859;border-radius:8px;padding:10px;width:100%;font-size:14px}
+button:hover{border-color:#64edd0}
+button:disabled{opacity:.5}
+label{display:block;color:#b9cbd8;font-size:14px}input,select{display:block;background:#081622;border:1px solid #344859;color:white;border-radius:8px;padding:10px;max-width:100%}label input,label select{width:100%;margin-top:6px}button.primary{background:#64edd0;color:#08151b;font-weight:bold}button.w-auto{width:auto}

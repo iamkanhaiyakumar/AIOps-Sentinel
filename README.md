@@ -1,0 +1,27 @@
+# AIOps Sentinel
+Local incident monitoring sandbox for Windows, Python 3.11 and Node 22. The first milestone demonstrates threshold detection, deduplication and recovery. All services are simulated.
+
+## Run locally
+From the repository root, in PowerShell with registry access:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements.in
+.\.venv\Scripts\python -m pytest -q
+.\.venv\Scripts\python -m uvicorn apps.api.main:factory --factory --port 8765
+```
+
+In another terminal:
+
+```powershell
+cd apps/web
+npm install
+npm run build
+npm start
+```
+
+Open http://127.0.0.1:3000 and create a workspace. Select **Simulate latency spike**. Verify one incident appears. Select **Restore service** and check its resolved status. API explorer at http://127.0.0.1:8765/docs. Keep both services on loopback. Use the admin panel to add viewers or operators.
+
+Optional infrastructure: copy .env.example to .env, set a private POSTGRES_PASSWORD and run docker compose up -d. Set SENTINEL_DATABASE_URL to a postgresql+psycopg URL for PostgreSQL. Otherwise the Python entry point uses SQLite. Redis integration is pending. Set SENTINEL_DB or LATENCY_MS in the API process environment to override defaults.
+
+See [architecture](docs/PLAN.md), [roadmap](TASKS.md) and [verification](PROGRESS.md).
