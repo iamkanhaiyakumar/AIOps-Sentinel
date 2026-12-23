@@ -1,6 +1,8 @@
 # Runs the three demo services on loopback. Press Ctrl+C to stop them.
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
+. ./ingest-token.ps1
+if (!$env:SENTINEL_INGEST_URL) { $env:SENTINEL_INGEST_URL = 'http://127.0.0.1:8765' }
 $services = [ordered]@{ payments = 8771; authentication = 8772; users = 8773 }
 $running = @()
 try {

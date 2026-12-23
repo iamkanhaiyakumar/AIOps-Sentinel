@@ -46,6 +46,9 @@ Unit tests are in tests/unit and API tests in tests/integration. Set `SENTINEL_T
 ### Logs
 The API and demo services write one JSON object per line to stderr, with method, route template, status, duration and trace id. Raw paths, usernames and workspace ids are left out, and successful health checks are not logged.
 
+### Log ingestion
+`start-demo.ps1` and `start-api.ps1` create and share a local token in `.local-ingest.token`, which Git ignores. Demo services then send their logs to the API, and the dashboard lists them under **Recent logs**. If the API is not on port 8765, set `SENTINEL_INGEST_URL` in the demo terminal first. Without the scripts, set the same `SENTINEL_INGEST_TOKEN` in both terminals.
+
 ### Traces
 Set one or both variables in the API and demo service terminals before starting them. Tracing is off otherwise.
 
@@ -55,6 +58,18 @@ Set one or both variables in the API and demo service terminals before starting 
 ### Build progress page
 With `npm run dev`, open `/progress` to see current work, running services, recent simulation changes, uncommitted files, commits and the roadmap. It refreshes every 3 seconds and does not exist in production builds. "Working on now" reads the optional, Git-ignored `.local-status.json`: `{"title": "...", "updated": "<ISO time>", "steps": [{"text": "...", "state": "done|active|pending"}]}`.
 
-Optional infrastructure: copy .env.example to .env, set a private POSTGRES_PASSWORD and run docker compose up -d. Set SENTINEL_DATABASE_URL to a postgresql+psycopg URL for PostgreSQL. Otherwise the Python entry point uses SQLite. Redis integration is pending. Set SENTINEL_DB or LATENCY_MS in the API process environment to override defaults.
+### Docker, PostgreSQL and Redis
+Optional. With Docker Desktop running:
+
+```powershell
+.\start-infra.ps1
+.\start-api.ps1 -Docker
+.\test-docker.ps1
+docker compose stop
+```
+
+The first script creates a Git-ignored `.env` with a random password and starts both containers. `-Docker` makes the API use them; this database is separate from the default one, so sign up again there. `test-docker.ps1` runs the tests in their own database. `docker compose stop` keeps the data. The password only applies when the database is first created. Change `POSTGRES_PORT` (5433) or `REDIS_PORT` (6379) in `.env` if a port is taken.
+
+Without Docker, set SENTINEL_DATABASE_URL to a postgresql+psycopg URL for PostgreSQL. Otherwise the Python entry point uses SQLite. Set SENTINEL_DB or LATENCY_MS in the API process environment to override defaults.
 
 See [architecture](docs/PLAN.md), [roadmap](TASKS.md) and [verification](PROGRESS.md).

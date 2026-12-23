@@ -5,15 +5,15 @@
 - [x] 1. GitHub repository and AGENTS.md
 - [x] 2. Architecture and initial API contracts
 - [x] 3. Python and Next.js workspaces
-- [ ] 4. Docker, PostgreSQL and Redis
+- [x] 4. Docker, PostgreSQL and Redis
 - [x] 5. Authentication and RBAC
 - [x] 6. Demo microservices
-- [ ] 7. Foundation integration suite
+- [x] 7. Foundation integration suite
 
 ## 25 Dec — Observability
 
 - [ ] 8. OpenTelemetry (traces done, Collector pending)
-- [ ] 9. Log ingestion
+- [x] 9. Log ingestion
 - [ ] 10. Prometheus and Grafana
 - [ ] 11. Kafka streaming
 - [ ] 12. Log parsing

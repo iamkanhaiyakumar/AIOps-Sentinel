@@ -1,3 +1,16 @@
+# 23 Dec 2026 - Docker, Redis and foundation suite milestone
+8/56 verified. Tasks 4 and 7 complete, so all seven foundation tasks are done. PostgreSQL 16 and Redis 7 run in Docker Desktop, and Redis holds the simulation lock shared by several API processes.
+75 pytest checks passed against the containers, on SQLite and PostgreSQL. The foundation tests run two real API processes and cover roles, isolation, a killed process and concurrent changes. As a control, the concurrency test was run without Redis and failed.
+Checked by hand: readiness gave 503 while each container was stopped and 200 after it returned, and PostgreSQL data survived recreating the containers.
+Two defects were found and fixed: two processes starting on an empty database could crash, and requests hung while PostgreSQL was down.
+The dashboard was not changed or rebuilt. Task 8 still needs the Collector.
+
+# 23 Dec 2026 - Log ingestion milestone
+6/56 verified. Task 9 complete: demo services send logs to the API, which stores them per workspace, and the dashboard shows and filters them.
+65 pytest runs passed across SQLite and PostgreSQL 18, covering the token, validation, size limits, isolation, repeats, retries, a full buffer, retention, search and paging. Two failed first because of a mistake in the test itself and passed once it was fixed.
+Type check and production build passed. Chromium log panel and RBAC flows passed with separately running services.
+Storage is a bounded SQL table for now. OpenSearch is not connected. Tasks 4, 7 and 8 stay open.
+
 # 23 Dec 2026 - Foundation aligned with the blueprint
 5/56 verified. Task 8 is open again: traces work, but the blueprint also needs the OpenTelemetry Collector. Tasks 4 and 7 stay open.
 PLAN.md now lists the 17 pages, the AI, data and delivery items that were missing, and the decisions that differ from the blueprint.

@@ -1,0 +1,17 @@
+.gitignore
+PROGRESS.md
+README.md
+TASKS.md
+apps/api/main.py
+apps/web/app/logs.tsx
+apps/web/app/page.tsx
+demo/service.py
+docs/PLAN.md
+ingest-token.ps1
+services/log_shipper.py
+services/log_store.py
+services/telemetry.py
+start-api.ps1
+start-demo.ps1
+tests/e2e/browser_flow.py
+tests/integration/test_ingestion.py

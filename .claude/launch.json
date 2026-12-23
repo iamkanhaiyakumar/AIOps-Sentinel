@@ -1,0 +1,41 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "demo",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        "$env:SENTINEL_TRACE_DIR='traces'; $env:SENTINEL_INGEST_URL='http://127.0.0.1:8775'; ./start-demo.ps1"
+      ],
+      "port": 8771
+    },
+    {
+      "name": "api",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        "$env:SENTINEL_TRACE_DIR='traces'; $env:SENTINEL_DEMO_URLS='Payments=http://127.0.0.1:8771,Authentication=http://127.0.0.1:8772,Users=http://127.0.0.1:8773'; ./start-api.ps1 -Port 8775"
+      ],
+      "port": 8775
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        "$env:SENTINEL_API_URL='http://127.0.0.1:8775'; $env:NEXT_TELEMETRY_DISABLED='1'; Set-Location apps/web; npm run dev -- -p 3100"
+      ],
+      "port": 3100
+    }
+  ]
+}
