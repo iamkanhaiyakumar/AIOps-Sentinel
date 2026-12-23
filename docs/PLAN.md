@@ -12,6 +12,9 @@ SENTINEL_DEMO_URLS switches the API from fixed samples to measured latency; GET 
 ## Tracing
 services/telemetry.py builds one tracer provider per process and passes it in explicitly, so tests stay isolated. FastAPI and HTTPX instrumentation carry the W3C traceparent header from the API to the demo services. A simulation.change span records the service, fault and latency. Usernames, workspace ids, cookies and request bodies are not recorded; member URLs contain an opaque account id. Health checks are excluded. Local trace files use a synchronous exporter and are for development only; OTLP export is batched.
 
+## Build progress page
+apps/web/app/progress reads TASKS.md, Git, trace files and health endpoints on the server. It needs no sign-in because it runs only under next dev on loopback; both the page and its data route return 404 in production. Simulation changes there cover all local workspaces but carry no workspace id.
+
 ## Target architecture
 Instrument demo services with OpenTelemetry. Route events through Kafka for validation and replay. Use Prometheus for metrics, OpenSearch for logs, Qdrant for embeddings, Redis for transient state and PostgreSQL for tenant-scoped identity, incidents, events, feedback and audit. Store versioned data and models separately. Add RBAC before shared access. Extract workers only when needed.
 Train on chronological splits of LogHub HDFS, BGL, Thunderbird and labelled simulations. Compare Isolation Forest and autoencoders, NLP classification, XGBoost and LSTM forecasting. Track drift and experiments in MLflow. Evaluate hybrid runbook retrieval with citations.

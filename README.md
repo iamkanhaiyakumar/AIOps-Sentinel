@@ -38,6 +38,9 @@ Set one or both variables in the API and demo service terminals before starting 
 - `SENTINEL_TRACE_DIR=traces` writes one JSON line per span to `traces/<service>.jsonl`. Files are replaced on each start and ignored by Git.
 - `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318` sends spans to an OpenTelemetry collector over HTTP.
 
+### Build progress page
+With `npm run dev`, open `/progress` to see current work, running services, recent simulation changes, uncommitted files, commits and the roadmap. It refreshes every 3 seconds and does not exist in production builds. "Working on now" reads the optional, Git-ignored `.local-status.json`: `{"title": "...", "updated": "<ISO time>", "steps": [{"text": "...", "state": "done|active|pending"}]}`.
+
 Optional infrastructure: copy .env.example to .env, set a private POSTGRES_PASSWORD and run docker compose up -d. Set SENTINEL_DATABASE_URL to a postgresql+psycopg URL for PostgreSQL. Otherwise the Python entry point uses SQLite. Redis integration is pending. Set SENTINEL_DB or LATENCY_MS in the API process environment to override defaults.
 
 See [architecture](docs/PLAN.md), [roadmap](TASKS.md) and [verification](PROGRESS.md).

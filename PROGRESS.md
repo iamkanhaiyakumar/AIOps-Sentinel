@@ -1,3 +1,6 @@
+# 23 Dec 2026 - Local build progress page
+Developer aid outside the roadmap; the count stays at 6/56. /progress was checked in the browser under next dev, and returned 404 from a production build. It has no automated test.
+
 # 23 Dec 2026 - OpenTelemetry tracing milestone
 6/56 verified. Tasks 1, 2, 3, 5, 6 and 8 complete. The API and demo services emit OpenTelemetry traces, and one simulation change produces a single trace across processes.
 Pytest covers propagation, error status, private data, file export and OTLP over HTTP against a local test receiver. A cross-process trace was also checked with separately running services.
