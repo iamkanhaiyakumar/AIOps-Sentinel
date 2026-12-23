@@ -1,3 +1,9 @@
+# 23 Dec 2026 - OpenTelemetry Collector milestone
+9/56 verified. Task 8 complete: the API and demo services send traces, request metrics and process logs to a real OpenTelemetry Collector 0.167.0 in Docker.
+80 pytest checks passed against the PostgreSQL, Redis and Collector containers, covering all three signals, joining a log to its trace, invalid data and private values.
+Checked by hand with separate processes: one simulation change gave a single trace across the API and a demo service. With the Collector stopped, requests kept working and a process took 11.8 seconds to exit. New traces arrived after it restarted.
+Telemetry from a longer Collector outage is lost. Traces and logs are only written to local files, and nothing reads the metrics until task 10. The dashboard was not changed or rebuilt.
+
 # 23 Dec 2026 - Docker, Redis and foundation suite milestone
 8/56 verified. Tasks 4 and 7 complete, so all seven foundation tasks are done. PostgreSQL 16 and Redis 7 run in Docker Desktop, and Redis holds the simulation lock shared by several API processes.
 75 pytest checks passed against the containers, on SQLite and PostgreSQL. The foundation tests run two real API processes and cover roles, isolation, a killed process and concurrent changes. As a control, the concurrency test was run without Redis and failed.

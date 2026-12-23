@@ -1,9 +1,21 @@
+import json
+import logging
 import os
+import time
 from pathlib import Path
 
 from fastapi import FastAPI
+from opentelemetry._logs import LogRecord, SeverityNumber
+from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
+from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+from opentelemetry.metrics import NoOpMeterProvider
+from opentelemetry.sdk._logs import LoggerProvider
+from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import MetricReader, PeriodicExportingMetricReader
+from opentelemetry.sdk.metrics.view import View
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import (
@@ -11,6 +23,79 @@ from opentelemetry.sdk.trace.export import (
     ConsoleSpanExporter,
     SimpleSpanProcessor,
 )
+from opentelemetry.trace import NoOpTracerProvider
+
+from services.logs import JsonFormatter
+
+# The default attributes include the Host header, which callers can fill with anything.
+HTTP_ATTRIBUTES = {"http.method", "http.status_code", "http.target"}
+SEVERITY = {
+    "debug": SeverityNumber.DEBUG,
+    "info": SeverityNumber.INFO,
+    "warning": SeverityNumber.WARN,
+    "error": SeverityNumber.ERROR,
+    "critical": SeverityNumber.FATAL,
+}
+
+
+def meter_provider(service: str, reader: MetricReader) -> MeterProvider:
+    return MeterProvider(
+        [reader],
+        resource=Resource.create({"service.name": service}),
+        views=[View(instrument_name="http.server.*", attribute_keys=HTTP_ATTRIBUTES)],
+    )
+
+
+def metrics_from_env(service: str) -> MeterProvider | None:
+    """Send request metrics to the Collector every 10 seconds, or do nothing without one."""
+    if not os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT"):
+        return None
+    return meter_provider(
+        service, PeriodicExportingMetricReader(OTLPMetricExporter(), export_interval_millis=10_000)
+    )
+
+
+class OtlpLogHandler(logging.Handler):
+    """Send the same fields that go to stderr, so nothing private is added on the way."""
+
+    def __init__(self, provider: LoggerProvider, service: str):
+        super().__init__()
+        self.otlp = provider.get_logger("sentinel")
+        self.setFormatter(JsonFormatter(service))
+        # The exporter logs its own failures. Exporting those would feed back into itself.
+        self.addFilter(lambda record: not record.name.startswith(("opentelemetry", "urllib3")))
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            entry = json.loads(self.format(record))
+            trace_id, span_id = entry.pop("trace_id", None), entry.pop("span_id", None)
+            for known in ("time", "service"):
+                entry.pop(known)
+            level = entry.pop("level")
+            self.otlp.emit(
+                LogRecord(
+                    timestamp=int(record.created * 1e9),
+                    observed_timestamp=time.time_ns(),
+                    trace_id=int(trace_id, 16) if trace_id else None,
+                    span_id=int(span_id, 16) if span_id else None,
+                    severity_text=level,
+                    severity_number=SEVERITY.get(level, SeverityNumber.UNSPECIFIED),
+                    body=entry.pop("message"),
+                    attributes={key: value for key, value in entry.items() if value is not None},
+                )
+            )
+        except Exception:
+            self.handleError(record)
+
+
+def export_logs_from_env(service: str) -> LoggerProvider | None:
+    """Also send process logs to the Collector. Call after configure_logging."""
+    if not os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT"):
+        return None
+    provider = LoggerProvider(Resource.create({"service.name": service}))
+    provider.add_log_record_processor(BatchLogRecordProcessor(OTLPLogExporter()))
+    logging.getLogger().addHandler(OtlpLogHandler(provider, service))
+    return provider
 
 
 def provider_from_env(service: str) -> TracerProvider | None:
@@ -37,9 +122,14 @@ def provider_from_env(service: str) -> TracerProvider | None:
     return provider
 
 
-def trace_app(app: FastAPI, provider: TracerProvider | None) -> None:
-    """Trace incoming requests except health checks and log delivery."""
-    if provider:
+def observe_app(
+    app: FastAPI, tracing: TracerProvider | None, metrics: MeterProvider | None = None
+) -> None:
+    """Trace and measure incoming requests except health checks and log delivery."""
+    if tracing or metrics:
         FastAPIInstrumentor.instrument_app(
-            app, tracer_provider=provider, excluded_urls="/health/,/ingest/"
+            app,
+            tracer_provider=tracing or NoOpTracerProvider(),
+            meter_provider=metrics or NoOpMeterProvider(),
+            excluded_urls="/health/,/ingest/",
         )

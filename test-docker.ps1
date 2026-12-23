@@ -1,7 +1,8 @@
-# Runs the test suite against the PostgreSQL and Redis containers, in a separate test database.
+# Runs the test suite against the PostgreSQL, Redis and Collector containers, in a separate test database.
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
-$names = 'SENTINEL_DATABASE_URL', 'SENTINEL_REDIS_URL', 'SENTINEL_TEST_URL', 'SENTINEL_TEST_REDIS_URL'
+$names = 'SENTINEL_DATABASE_URL', 'SENTINEL_REDIS_URL', 'SENTINEL_TEST_URL', 'SENTINEL_TEST_REDIS_URL',
+    'OTEL_EXPORTER_OTLP_ENDPOINT', 'SENTINEL_COLLECTOR_METRICS_URL', 'SENTINEL_TEST_OTLP_URL'
 $before = @{}
 $names | ForEach-Object { $before[$_] = [Environment]::GetEnvironmentVariable($_) }
 try {
@@ -14,6 +15,7 @@ try {
     }
     $env:SENTINEL_TEST_URL = $env:SENTINEL_DATABASE_URL -replace '/sentinel$', '/sentinel_test'
     $env:SENTINEL_TEST_REDIS_URL = $env:SENTINEL_REDIS_URL -replace '/0$', '/1'
+    $env:SENTINEL_TEST_OTLP_URL = $env:OTEL_EXPORTER_OTLP_ENDPOINT
     python -m pytest -q @args
     $code = $LASTEXITCODE
 } finally {

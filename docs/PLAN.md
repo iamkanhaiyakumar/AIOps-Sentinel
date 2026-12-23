@@ -19,6 +19,13 @@ Table creation runs under a PostgreSQL advisory lock, because two processes star
 ## Tracing
 services/telemetry.py builds one tracer provider per process and passes it in explicitly, so tests stay isolated. FastAPI and HTTPX instrumentation carry the W3C traceparent header from the API to the demo services. A simulation.change span records the service, fault and latency. Usernames, workspace ids, cookies and request bodies are not recorded; member URLs contain an opaque account id. Health checks are excluded. Local trace files use a synchronous exporter and are for development only; OTLP export is batched.
 
+## OpenTelemetry Collector
+infrastructure/otel/collector.yaml receives OTLP over HTTP on loopback. With OTEL_EXPORTER_OTLP_ENDPOINT set, the API and demo services send it three signals: traces, request metrics every 10 seconds, and the same process log fields that go to stderr. Workspace ids are not sent. Request metrics keep only method, status and route template, because the default labels include the Host header, which callers control.
+
+The Collector writes traces and logs to rotating files in the Git-ignored .local-telemetry folder and offers metrics on port 8889 for Prometheus (task 10). It is separate from POST /ingest/logs, which stores workspace logs for the dashboard. The Collector has no authentication and must stay on loopback.
+
+If the Collector is down, requests are not affected. Exports are retried for about 10 seconds and then dropped, and stopping a process can take about 10 seconds longer.
+
 ## Logging
 services/logs.py formats process logs as JSON and replaces the Uvicorn access log, which would include raw paths. Requests are logged by route template. Storage errors log the exception type only, because driver messages can contain connection details. Unexpected errors include a traceback. Each line carries the active trace id, which task 9 can use to join logs with traces.
 
