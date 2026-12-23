@@ -1,3 +1,9 @@
+# 23 Dec 2026 - Log ingestion milestone
+6/56 verified. Task 9 complete: demo services send logs to the API, which stores them per workspace, and the dashboard shows and filters them.
+65 pytest runs passed across SQLite and PostgreSQL 18, covering the token, validation, size limits, isolation, repeats, retries, a full buffer, retention, search and paging. Two failed first because of a mistake in the test itself and passed once it was fixed.
+Type check and production build passed. Chromium log panel and RBAC flows passed with separately running services.
+Storage is a bounded SQL table for now. OpenSearch is not connected. Tasks 4, 7 and 8 stay open.
+
 # 23 Dec 2026 - Foundation aligned with the blueprint
 5/56 verified. Task 8 is open again: traces work, but the blueprint also needs the OpenTelemetry Collector. Tasks 4 and 7 stay open.
 PLAN.md now lists the 17 pages, the AI, data and delivery items that were missing, and the decisions that differ from the blueprint.

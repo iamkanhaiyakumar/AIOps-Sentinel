@@ -46,6 +46,9 @@ Unit tests are in tests/unit and API tests in tests/integration. Set `SENTINEL_T
 ### Logs
 The API and demo services write one JSON object per line to stderr, with method, route template, status, duration and trace id. Raw paths, usernames and workspace ids are left out, and successful health checks are not logged.
 
+### Log ingestion
+`start-demo.ps1` and `start-api.ps1` create and share a local token in `.local-ingest.token`, which Git ignores. Demo services then send their logs to the API, and the dashboard lists them under **Recent logs**. If the API is not on port 8765, set `SENTINEL_INGEST_URL` in the demo terminal first. Without the scripts, set the same `SENTINEL_INGEST_TOKEN` in both terminals.
+
 ### Traces
 Set one or both variables in the API and demo service terminals before starting them. Tracing is off otherwise.
 

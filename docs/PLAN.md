@@ -15,6 +15,17 @@ services/telemetry.py builds one tracer provider per process and passes it in ex
 ## Logging
 services/logs.py formats process logs as JSON and replaces the Uvicorn access log, which would include raw paths. Requests are logged by route template. Storage errors log the exception type only, because driver messages can contain connection details. Unexpected errors include a traceback. Each line carries the active trace id, which task 9 can use to join logs with traces.
 
+## Log ingestion
+Demo services queue workspace logs in memory and post them in batches to POST /ingest/logs. A failed batch is retried, and entry ids let the API skip repeats. A full queue drops new entries and counts them; entries still queued when a process is killed are lost.
+
+Ingestion needs a shared bearer token (SENTINEL_INGEST_TOKEN, at least 32 characters) and is closed without one. The token trusts the sender to name the workspace, so it is only for our own services; customer integrations need a key per workspace. The route is outside /api, so the dashboard proxy does not expose it. Requests over 1 MB are refused, and logs for unknown workspaces are skipped.
+
+GET /api/logs returns the signed-in workspace's logs, newest first, with service, level, trace and text filters and a cursor. All roles can read.
+
+The blueprint keeps raw logs out of PostgreSQL. Until OpenSearch is connected, LogStore keeps only the latest 5000 entries per workspace in the main database. OpenSearch should replace that class without changing the routes.
+
+Demo logs describe symptoms and never name the injected fault, so models cannot learn the answer from them. API logs carry no workspace and are not ingested.
+
 ## Build progress page
 apps/web/app/progress reads TASKS.md, Git, trace files and health endpoints on the server. It needs no sign-in because it runs only under next dev on loopback; both the page and its data route return 404 in production. Simulation changes there cover all local workspaces but carry no workspace id.
 

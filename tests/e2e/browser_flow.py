@@ -29,7 +29,7 @@ def run():
         guest.goto("http://127.0.0.1:3000")
         credentials(guest, "guest" + suffix, password)
         guest.get_by_role("button", name="Sign in").click()
-        expect(guest.get_by_text("Payments")).to_be_visible()
+        expect(guest.locator("b", has_text="Payments").first).to_be_visible()
         buttons = guest.get_by_text("Simulate latency spike")
         expect(buttons).to_have_count(0)
         role.select_option("operator")

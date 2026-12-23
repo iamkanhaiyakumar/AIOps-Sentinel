@@ -2,6 +2,7 @@
 import {useState,useEffect,useRef} from 'react'
 
 import {Access,User} from './access'
+import {Logs} from './logs'
 
 type Service={name:string,latency:number,fault:boolean}
 type Overview={threshold:number,source:'measured'|'simulated',services:Service[],incidents:{
@@ -68,6 +69,7 @@ function Dashboard({user}:{user:User}){
     <span className={'ml-auto '+(i.resolved?'':'warn')}>{i.resolved?'Resolved':'Open'}</span>
    </article>)}
    </section>
+   <Logs/>
   </>}
  </main>
 }

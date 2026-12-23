@@ -1,5 +1,6 @@
 """Independent demo services. Each process serves one synthetic workload."""
 
+import logging
 import threading
 import time
 from typing import Annotated
@@ -10,12 +11,14 @@ from fastapi.responses import JSONResponse
 from opentelemetry.sdk.trace import TracerProvider
 from pydantic import BaseModel, ConfigDict, StrictBool
 
-from services.logs import configure_logging, log_requests
+from services.log_shipper import ship_logs_from_env
+from services.logs import configure_logging, log_requests, logger
 from services.telemetry import provider_from_env, trace_app
 
 # Synthetic processing time in milliseconds while healthy.
 PROFILES = {"Payments": 124, "Authentication": 62, "Users": 83}
 FAULT_MS = 1820
+SLOW_MS = 1000
 
 Workspace = Annotated[str, Header(alias="X-Workspace", pattern=r"^[a-zA-Z0-9_-]{1,64}$")]
 
@@ -44,7 +47,17 @@ def create_service(name: str, tracing: TracerProvider | None = None) -> FastAPI:
     def work(workspace: Workspace):
         with guard:
             slow = workspace in faulty
+        started = time.perf_counter()
         time.sleep((FAULT_MS if slow else base) / 1000)
+        elapsed = round((time.perf_counter() - started) * 1000)
+        # Logs describe symptoms only. Naming the injected fault would leak labels to models.
+        if elapsed >= SLOW_MS:
+            level, message = logging.WARNING, "work exceeded its time budget"
+        else:
+            level, message = logging.INFO, "work completed"
+        logger.log(
+            level, message, extra={"workspace": workspace, "fields": {"duration_ms": elapsed}}
+        )
         return {"service": name, "status": "completed"}
 
     @app.put("/fault")
@@ -61,6 +74,7 @@ def create_service(name: str, tracing: TracerProvider | None = None) -> FastAPI:
 def run_service(name: str) -> FastAPI:
     process = f"demo-{name.lower()}"
     configure_logging(process)
+    ship_logs_from_env(name)
     return create_service(name, provider_from_env(process))
 
 

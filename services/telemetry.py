@@ -38,6 +38,8 @@ def provider_from_env(service: str) -> TracerProvider | None:
 
 
 def trace_app(app: FastAPI, provider: TracerProvider | None) -> None:
-    """Trace incoming requests except health checks."""
+    """Trace incoming requests except health checks and log delivery."""
     if provider:
-        FastAPIInstrumentor.instrument_app(app, tracer_provider=provider, excluded_urls="/health/")
+        FastAPIInstrumentor.instrument_app(
+            app, tracer_provider=provider, excluded_urls="/health/,/ingest/"
+        )
