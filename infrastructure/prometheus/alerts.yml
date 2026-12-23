@@ -1,0 +1,28 @@
+# Shown in Prometheus and Grafana only. Nothing sends notifications yet.
+groups:
+  - name: services
+    rules:
+      - alert: HighLatency
+        # Same 500 ms limit as LATENCY_MS in the API.
+        expr: |
+          histogram_quantile(0.95, sum by (job, le) (
+            rate(http_server_duration_milliseconds_bucket{http_target="/work"}[2m])
+          )) > 500
+        for: 30s
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.job }} is slow: p95 is {{ $value | printf \"%.0f\" }} ms"
+      - alert: HighErrorRate
+        expr: |
+          sum by (job) (rate(http_server_duration_milliseconds_count{http_status_code=~"5.."}[2m]))
+          / sum by (job) (rate(http_server_duration_milliseconds_count[2m])) > 0.05
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.job }} fails {{ $value | humanizePercentage }} of requests"
+      - alert: TelemetryDown
+        expr: up{job="collector"} == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: "The OpenTelemetry Collector is not answering, so metrics are missing"

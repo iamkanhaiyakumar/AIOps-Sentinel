@@ -1,0 +1,58 @@
+# Run by tests/integration/test_monitoring.py with promtool.
+rule_files: [alerts.yml]
+evaluation_interval: 10s
+tests:
+  - name: slow service only
+    interval: 10s
+    input_series:
+      - series: 'http_server_duration_milliseconds_bucket{job="demo-users",http_target="/work",le="1000"}'
+        values: "0x30"
+      - series: 'http_server_duration_milliseconds_bucket{job="demo-users",http_target="/work",le="2500"}'
+        values: "0+1x30"
+      - series: 'http_server_duration_milliseconds_bucket{job="demo-users",http_target="/work",le="+Inf"}'
+        values: "0+1x30"
+      - series: 'http_server_duration_milliseconds_bucket{job="demo-payments",http_target="/work",le="250"}'
+        values: "0+1x30"
+      - series: 'http_server_duration_milliseconds_bucket{job="demo-payments",http_target="/work",le="+Inf"}'
+        values: "0+1x30"
+    alert_rule_test:
+      - eval_time: 20s
+        alertname: HighLatency
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: HighLatency
+        exp_alerts:
+          - exp_labels: {severity: warning, job: demo-users}
+            exp_annotations: {summary: "demo-users is slow: p95 is 2425 ms"}
+  - name: failing service only
+    interval: 10s
+    input_series:
+      - series: 'http_server_duration_milliseconds_count{job="sentinel-api",http_status_code="200"}'
+        values: "0+9x30"
+      - series: 'http_server_duration_milliseconds_count{job="sentinel-api",http_status_code="502"}'
+        values: "0+1x30"
+      - series: 'http_server_duration_milliseconds_count{job="demo-users",http_status_code="404"}'
+        values: "0+1x30"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: HighErrorRate
+        exp_alerts:
+          - exp_labels: {severity: critical, job: sentinel-api}
+            exp_annotations: {summary: "sentinel-api fails 10% of requests"}
+  - name: collector outage and recovery
+    interval: 10s
+    input_series:
+      - series: 'up{job="collector"}'
+        values: "1x5 0x11 1x10"
+    alert_rule_test:
+      - eval_time: 50s
+        alertname: TelemetryDown
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: TelemetryDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: collector}
+            exp_annotations: {summary: "The OpenTelemetry Collector is not answering, so metrics are missing"}
+      - eval_time: 4m
+        alertname: TelemetryDown
+        exp_alerts: []

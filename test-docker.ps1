@@ -1,12 +1,13 @@
-# Runs the test suite against the PostgreSQL, Redis and Collector containers, in a separate test database.
+# Runs the test suite against the containers, in a separate test database.
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $names = 'SENTINEL_DATABASE_URL', 'SENTINEL_REDIS_URL', 'SENTINEL_TEST_URL', 'SENTINEL_TEST_REDIS_URL',
-    'OTEL_EXPORTER_OTLP_ENDPOINT', 'SENTINEL_COLLECTOR_METRICS_URL', 'SENTINEL_TEST_OTLP_URL'
+    'OTEL_EXPORTER_OTLP_ENDPOINT', 'SENTINEL_COLLECTOR_METRICS_URL', 'SENTINEL_TEST_OTLP_URL',
+    'SENTINEL_PROMETHEUS_URL', 'SENTINEL_GRAFANA_URL'
 $before = @{}
 $names | ForEach-Object { $before[$_] = [Environment]::GetEnvironmentVariable($_) }
 try {
-    . ./start-infra.ps1
+    . ./start-infra.ps1 -Monitoring
     $found = docker compose exec -T postgres psql -U sentinel -d sentinel -tAc "SELECT 1 FROM pg_database WHERE datname='sentinel_test'"
     if ($LASTEXITCODE) { throw 'PostgreSQL is not reachable' }
     if ($found -ne '1') {
