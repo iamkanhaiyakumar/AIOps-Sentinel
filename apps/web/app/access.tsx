@@ -7,7 +7,8 @@ async function api(path:string, method='GET', body?:object){
  const res=await fetch('/api/'+path,{method,headers:{'X-Sentinel':'1','Content-Type':'application/json'},
   body:body?JSON.stringify(body):undefined,cache:'no-store'})
  if(res.status===204)return
- const data=await res.json()
+ // The proxy answers in plain text when the API is down.
+ const data=await res.json().catch(()=>{throw Error('API unavailable. Please retry in a moment.')})
  if(!res.ok)throw Error(data.detail||'Request failed')
  return data
 }

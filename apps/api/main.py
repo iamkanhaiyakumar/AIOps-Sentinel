@@ -6,11 +6,14 @@ from uuid import uuid4
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from opentelemetry import trace
+from opentelemetry.sdk.trace import TracerProvider
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, StrictBool
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from services.demo_client import DemoClient, DemoUnavailable, parse_urls
 from services.monitor import Monitor, SERVICES
+from services.telemetry import provider_from_env, trace_app
 
 
 class Settings(BaseModel):
@@ -40,12 +43,13 @@ class Simulation(BaseModel):
     fault: StrictBool
 
 
-def create_app(settings: Settings) -> FastAPI:
+def create_app(settings: Settings, tracing: TracerProvider | None = None) -> FastAPI:
     api = FastAPI(title="AIOps Sentinel", version="0.2.0")
     url = settings.database_url
     store = Monitor(settings.database, settings.threshold, url.get_secret_value() if url else None)
     api.state.store = store
-    demo = DemoClient(settings.demo_urls) if settings.demo_urls else None
+    demo = DemoClient(settings.demo_urls, tracing=tracing) if settings.demo_urls else None
+    tracer = (tracing or trace.NoOpTracerProvider()).get_tracer("sentinel.api")
 
     @api.middleware("http")
     async def protect(request: Request, call_next):
@@ -145,14 +149,21 @@ def create_app(settings: Settings) -> FastAPI:
         if service not in SERVICES:
             raise HTTPException(404, "Unknown service")
         tenant = user["tenant"]
-        if demo:
-            with demo.lock(service, tenant):
-                demo.set_fault(service, tenant, body.fault)
-                store.sample(service, demo.probe(service, tenant), tenant)
-        else:
-            store.sample(service, 1820 if body.fault else SERVICES[service], tenant)
+        # Usernames and workspace ids stay out of telemetry.
+        with tracer.start_as_current_span("simulation.change", attributes={
+                "sentinel.service": service, "sentinel.fault": body.fault}) as span:
+            if demo:
+                with demo.lock(service, tenant):
+                    demo.set_fault(service, tenant, body.fault)
+                    latency = demo.probe(service, tenant)
+                    store.sample(service, latency, tenant)
+            else:
+                latency = 1820 if body.fault else SERVICES[service]
+                store.sample(service, latency, tenant)
+            span.set_attribute("sentinel.latency_ms", latency)
         return overview(user)
 
+    trace_app(api, tracing)
     return api
 
 
@@ -164,4 +175,4 @@ def factory():
         "secure_cookie": os.getenv("SENTINEL_SECURE_COOKIE", "false"),
         "demo_urls": parse_urls(demo_urls) if demo_urls else None,
         "threshold": os.getenv("LATENCY_MS", "500"),
-    }))
+    }), provider_from_env("sentinel-api"))

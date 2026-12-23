@@ -19,8 +19,9 @@ SIM = "/api/simulation/"
 class Demo:
     """One demo service on a real loopback socket."""
 
-    def __init__(self, name: str):
+    def __init__(self, name: str, tracing=None):
         self.name = name
+        self.tracing = tracing
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             self.port = probe.getsockname()[1]
@@ -29,7 +30,7 @@ class Demo:
 
     def start(self):
         self.server = uvicorn.Server(uvicorn.Config(
-            create_service(self.name), host="127.0.0.1", port=self.port, log_level="error"))
+            create_service(self.name, self.tracing), host="127.0.0.1", port=self.port, log_level="error"))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
         self.thread.start()
         deadline = time.monotonic() + 10

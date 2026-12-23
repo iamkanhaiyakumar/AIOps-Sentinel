@@ -32,6 +32,12 @@ $env:SENTINEL_DEMO_URLS = "Payments=http://127.0.0.1:8771,Authentication=http://
 
 The dashboard then shows "Latency measured from demo services". See [demo](demo/README.md).
 
+### Traces
+Set one or both variables in the API and demo service terminals before starting them. Tracing is off otherwise.
+
+- `SENTINEL_TRACE_DIR=traces` writes one JSON line per span to `traces/<service>.jsonl`. Files are replaced on each start and ignored by Git.
+- `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318` sends spans to an OpenTelemetry collector over HTTP.
+
 Optional infrastructure: copy .env.example to .env, set a private POSTGRES_PASSWORD and run docker compose up -d. Set SENTINEL_DATABASE_URL to a postgresql+psycopg URL for PostgreSQL. Otherwise the Python entry point uses SQLite. Redis integration is pending. Set SENTINEL_DB or LATENCY_MS in the API process environment to override defaults.
 
 See [architecture](docs/PLAN.md), [roadmap](TASKS.md) and [verification](PROGRESS.md).

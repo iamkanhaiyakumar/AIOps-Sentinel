@@ -6,7 +6,10 @@ from typing import Annotated
 from fastapi import FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from opentelemetry.sdk.trace import TracerProvider
 from pydantic import BaseModel, ConfigDict, StrictBool
+
+from services.telemetry import provider_from_env, trace_app
 
 # Synthetic processing time in milliseconds while healthy.
 PROFILES = {"Payments": 124, "Authentication": 62, "Users": 83}
@@ -20,7 +23,7 @@ class Fault(BaseModel):
     fault: StrictBool
 
 
-def create_service(name: str) -> FastAPI:
+def create_service(name: str, tracing: TracerProvider | None = None) -> FastAPI:
     base = PROFILES[name]
     app = FastAPI(title=f"Demo {name}", version="0.1.0")
     # Faults are scoped to a workspace and held in memory: a restart clears them.
@@ -48,16 +51,17 @@ def create_service(name: str) -> FastAPI:
             (faulty.add if body.fault else faulty.discard)(workspace)
         return {"service": name, "fault": body.fault}
 
+    trace_app(app, tracing)
     return app
 
 
 def payments() -> FastAPI:
-    return create_service("Payments")
+    return create_service("Payments", provider_from_env("demo-payments"))
 
 
 def authentication() -> FastAPI:
-    return create_service("Authentication")
+    return create_service("Authentication", provider_from_env("demo-authentication"))
 
 
 def users() -> FastAPI:
-    return create_service("Users")
+    return create_service("Users", provider_from_env("demo-users"))

@@ -2,6 +2,8 @@ import threading
 import time
 
 import httpx
+from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
+from opentelemetry.sdk.trace import TracerProvider
 
 from services.monitor import SERVICES
 
@@ -21,9 +23,13 @@ def parse_urls(value: str) -> dict[str, str]:
 
 
 class DemoClient:
-    def __init__(self, urls: dict[str, str], timeout: float = 5):
+    def __init__(self, urls: dict[str, str], timeout: float = 5,
+                 tracing: TracerProvider | None = None):
         self.urls = urls
         self.http = httpx.Client(timeout=timeout, trust_env=False)
+        if tracing:
+            # Sends traceparent, so the demo service joins the caller's trace.
+            HTTPXClientInstrumentor.instrument_client(self.http, tracer_provider=tracing)
         self._locks: dict[tuple[str, str], threading.Lock] = {}
 
     def lock(self, service: str, tenant: str) -> threading.Lock:

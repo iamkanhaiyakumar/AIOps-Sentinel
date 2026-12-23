@@ -9,6 +9,9 @@ PostgreSQL or SQLite and a partial unique index keep a single open incident per 
 ## Demo services
 SENTINEL_DEMO_URLS switches the API from fixed samples to measured latency; GET /api/overview reports which one in source ("simulated" or "measured"). A simulation change sets the fault on the demo service, times one GET /work round trip and records it. Faults are scoped by an X-Workspace header so tenants stay isolated. Fault, probe and record run under a lock per tenant and service, because a slow faulty probe could otherwise reopen an incident after recovery. The lock is in process, so run one API worker. If a demo service fails, the API returns 502 and records nothing. Demo services have no authentication and must stay on loopback.
 
+## Tracing
+services/telemetry.py builds one tracer provider per process and passes it in explicitly, so tests stay isolated. FastAPI and HTTPX instrumentation carry the W3C traceparent header from the API to the demo services. A simulation.change span records the service, fault and latency. Usernames, workspace ids, cookies and request bodies are not recorded; member URLs contain an opaque account id. Health checks are excluded. Local trace files use a synchronous exporter and are for development only; OTLP export is batched.
+
 ## Target architecture
 Instrument demo services with OpenTelemetry. Route events through Kafka for validation and replay. Use Prometheus for metrics, OpenSearch for logs, Qdrant for embeddings, Redis for transient state and PostgreSQL for tenant-scoped identity, incidents, events, feedback and audit. Store versioned data and models separately. Add RBAC before shared access. Extract workers only when needed.
 Train on chronological splits of LogHub HDFS, BGL, Thunderbird and labelled simulations. Compare Isolation Forest and autoencoders, NLP classification, XGBoost and LSTM forecasting. Track drift and experiments in MLflow. Evaluate hybrid runbook retrieval with citations.
