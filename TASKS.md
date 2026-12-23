@@ -2,7 +2,7 @@
 
 ## 24 Dec — Foundation
 
-- [ ] 1. GitHub repository and AGENTS.md
+- [x] 1. GitHub repository and AGENTS.md
 - [x] 2. Architecture and initial API contracts
 - [x] 3. Python and Next.js workspaces
 - [ ] 4. Docker, PostgreSQL and Redis

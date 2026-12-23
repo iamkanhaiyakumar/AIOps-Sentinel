@@ -1,5 +1,5 @@
 # 23 Dec 2026 - Authentication milestone
-3/56 verified. Tasks 2, 3 and 5 complete. PostgreSQL 18 and SQLite tested. Docker, Redis and GitHub publication verification pending.
+4/56 verified. Tasks 1, 2, 3 and 5 complete. PostgreSQL 18 and SQLite tested. GitHub main verified at e3d93ef. Docker and Redis pending.
 15 pytest checks passed. Next.js production build and Chromium signup, member management, role changes, simulation and logout passed.
 Workspace sessions use HttpOnly cookies. Admin manages members, operator can simulate and restore, viewer has read access.
 
