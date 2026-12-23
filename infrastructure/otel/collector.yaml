@@ -1,0 +1,47 @@
+# Receives traces, metrics and logs from the API and demo services.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  # No batching here: the API and demo services already send batches.
+  # Refuses data before the container reaches its memory limit; senders then retry.
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 90
+    spike_limit_mib: 20
+
+exporters:
+  # Local files until a trace store and OpenSearch are connected. Old files are deleted.
+  file/traces:
+    path: /telemetry/traces.jsonl
+    rotation: {max_megabytes: 10, max_backups: 2}
+  file/logs:
+    path: /telemetry/logs.jsonl
+    rotation: {max_megabytes: 10, max_backups: 2}
+  # Prometheus reads metrics from here (task 10).
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    metric_expiration: 5m
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter]
+      exporters: [file/traces]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter]
+      exporters: [prometheus]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter]
+      exporters: [file/logs]

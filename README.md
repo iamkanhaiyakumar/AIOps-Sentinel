@@ -49,16 +49,16 @@ The API and demo services write one JSON object per line to stderr, with method,
 ### Log ingestion
 `start-demo.ps1` and `start-api.ps1` create and share a local token in `.local-ingest.token`, which Git ignores. Demo services then send their logs to the API, and the dashboard lists them under **Recent logs**. If the API is not on port 8765, set `SENTINEL_INGEST_URL` in the demo terminal first. Without the scripts, set the same `SENTINEL_INGEST_TOKEN` in both terminals.
 
-### Traces
-Set one or both variables in the API and demo service terminals before starting them. Tracing is off otherwise.
+### Telemetry
+`-Docker` configures this for you. Otherwise set one or both variables in the API and demo service terminals before starting them. Telemetry is off without them.
 
 - `SENTINEL_TRACE_DIR=traces` writes one JSON line per span to `traces/<service>.jsonl`. Files are replaced on each start and ignored by Git.
-- `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318` sends spans to an OpenTelemetry collector over HTTP.
+- `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318` sends traces, metrics and logs to an OpenTelemetry Collector over HTTP.
 
 ### Build progress page
 With `npm run dev`, open `/progress` to see current work, running services, recent simulation changes, uncommitted files, commits and the roadmap. It refreshes every 3 seconds and does not exist in production builds. "Working on now" reads the optional, Git-ignored `.local-status.json`: `{"title": "...", "updated": "<ISO time>", "steps": [{"text": "...", "state": "done|active|pending"}]}`.
 
-### Docker, PostgreSQL and Redis
+### Docker: PostgreSQL, Redis and OpenTelemetry Collector
 Optional. With Docker Desktop running:
 
 ```powershell
@@ -68,7 +68,9 @@ Optional. With Docker Desktop running:
 docker compose stop
 ```
 
-The first script creates a Git-ignored `.env` with a random password and starts both containers. `-Docker` makes the API use them; this database is separate from the default one, so sign up again there. `test-docker.ps1` runs the tests in their own database. `docker compose stop` keeps the data. The password only applies when the database is first created. Change `POSTGRES_PORT` (5433) or `REDIS_PORT` (6379) in `.env` if a port is taken.
+The first script creates a Git-ignored `.env` with a random password and starts the containers. `-Docker` makes the API use them; this database is separate from the default one, so sign up again there. `test-docker.ps1` runs the tests in their own database. `docker compose stop` keeps the data. The password only applies when the database is first created. Port numbers can be changed in `.env`; see `.env.example`.
+
+Run `.\start-demo.ps1 -Docker` as well to send demo telemetry to the Collector. Traces and logs appear in `.local-telemetry/`, metrics at http://127.0.0.1:8889/metrics.
 
 Without Docker, set SENTINEL_DATABASE_URL to a postgresql+psycopg URL for PostgreSQL. Otherwise the Python entry point uses SQLite. Set SENTINEL_DB or LATENCY_MS in the API process environment to override defaults.
 

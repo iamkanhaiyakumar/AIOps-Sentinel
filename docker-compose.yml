@@ -25,5 +25,19 @@ services:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       retries: 10
+  collector:
+    image: otel/opentelemetry-collector:0.167.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    environment:
+      GOMEMLIMIT: 100MiB
+    volumes:
+      - ./infrastructure/otel/collector.yaml:/etc/otelcol/config.yaml:ro
+      - ./.local-telemetry:/telemetry
+    ports:
+      - "127.0.0.1:${OTLP_PORT:-4318}:4318"
+      - "127.0.0.1:${COLLECTOR_METRICS_PORT:-8889}:8889"
+      - "127.0.0.1:${COLLECTOR_HEALTH_PORT:-13133}:13133"
+    mem_limit: 128m
+    # The image has no shell for a healthcheck, so start-infra.ps1 polls the health port.
 volumes:
   db:

@@ -8,12 +8,18 @@ from typing import Annotated
 from fastapi import FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.trace import TracerProvider
 from pydantic import BaseModel, ConfigDict, StrictBool
 
 from services.log_shipper import ship_logs_from_env
 from services.logs import configure_logging, log_requests, logger
-from services.telemetry import provider_from_env, trace_app
+from services.telemetry import (
+    export_logs_from_env,
+    metrics_from_env,
+    observe_app,
+    provider_from_env,
+)
 
 # Synthetic processing time in milliseconds while healthy.
 PROFILES = {"Payments": 124, "Authentication": 62, "Users": 83}
@@ -28,7 +34,9 @@ class Fault(BaseModel):
     fault: StrictBool
 
 
-def create_service(name: str, tracing: TracerProvider | None = None) -> FastAPI:
+def create_service(
+    name: str, tracing: TracerProvider | None = None, metrics: MeterProvider | None = None
+) -> FastAPI:
     base = PROFILES[name]
     app = FastAPI(title=f"Demo {name}", version="0.1.0")
     # Faults are scoped to a workspace and held in memory: a restart clears them.
@@ -67,15 +75,16 @@ def create_service(name: str, tracing: TracerProvider | None = None) -> FastAPI:
         return {"service": name, "fault": body.fault}
 
     log_requests(app)
-    trace_app(app, tracing)
+    observe_app(app, tracing, metrics)
     return app
 
 
 def run_service(name: str) -> FastAPI:
     process = f"demo-{name.lower()}"
     configure_logging(process)
+    export_logs_from_env(process)
     ship_logs_from_env(name)
-    return create_service(name, provider_from_env(process))
+    return create_service(name, provider_from_env(process), metrics_from_env(process))
 
 
 def payments() -> FastAPI:

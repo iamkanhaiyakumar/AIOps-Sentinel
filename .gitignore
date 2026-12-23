@@ -12,5 +12,6 @@ node_modules/
 
 .local-postgres/
 traces/
+.local-telemetry/
 .local-status.json
 .local-ingest.token

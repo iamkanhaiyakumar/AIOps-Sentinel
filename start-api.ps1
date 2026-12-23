@@ -1,4 +1,4 @@
-# -Docker uses the PostgreSQL and Redis containers instead of the local database.
+# -Docker uses the PostgreSQL, Redis and Collector containers instead of the local database.
 param([int]$Port = 8765, [switch]$Docker)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot

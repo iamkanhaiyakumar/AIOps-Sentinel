@@ -8,6 +8,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Res
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from opentelemetry import trace
+from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.trace import TracerProvider
 from pydantic import (
     AwareDatetime,
@@ -26,7 +27,12 @@ from services.locks import ProcessLocks, RedisLocks
 from services.log_store import PAGE, LogStore
 from services.logs import configure_logging, log_requests, logger
 from services.monitor import SERVICES, Monitor
-from services.telemetry import provider_from_env, trace_app
+from services.telemetry import (
+    export_logs_from_env,
+    metrics_from_env,
+    observe_app,
+    provider_from_env,
+)
 
 MAX_BODY = 1024 * 1024
 Service = Literal["Payments", "Authentication", "Users"]
@@ -93,7 +99,11 @@ class LogBatch(BaseModel):
     entries: list[LogEntry] = Field(min_length=1, max_length=100)
 
 
-def create_app(settings: Settings, tracing: TracerProvider | None = None) -> FastAPI:
+def create_app(
+    settings: Settings,
+    tracing: TracerProvider | None = None,
+    metrics: MeterProvider | None = None,
+) -> FastAPI:
     api = FastAPI(title="AIOps Sentinel", version="0.2.0")
     url = settings.database_url
     store = Monitor(settings.database, settings.threshold, url.get_secret_value() if url else None)
@@ -281,12 +291,13 @@ def create_app(settings: Settings, tracing: TracerProvider | None = None) -> Fas
         return logs.search(user["tenant"], service, level, contains, trace_id, before, limit)
 
     log_requests(api)
-    trace_app(api, tracing)
+    observe_app(api, tracing, metrics)
     return api
 
 
 def factory():
     configure_logging("sentinel-api")
+    export_logs_from_env("sentinel-api")
     demo_urls = os.getenv("SENTINEL_DEMO_URLS")
     return create_app(
         Settings.model_validate(
@@ -301,4 +312,5 @@ def factory():
             }
         ),
         provider_from_env("sentinel-api"),
+        metrics_from_env("sentinel-api"),
     )
