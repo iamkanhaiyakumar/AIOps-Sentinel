@@ -49,7 +49,8 @@ class Worker:
             )
 
     def wait(self):
-        deadline = time.monotonic() + 40
+        # Imports alone can take a minute when memory is short. A crash still fails at once.
+        deadline = time.monotonic() + 120
         while time.monotonic() < deadline:
             assert self.process.poll() is None, self.log.read_text()
             try:

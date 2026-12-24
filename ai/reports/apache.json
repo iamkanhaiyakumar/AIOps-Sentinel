@@ -1,0 +1,16 @@
+{
+  "dataset": "Apache",
+  "zenodo_record": "8275861",
+  "lines": 51978,
+  "labelled_lines": 51978,
+  "empty_messages": 0,
+  "templates_with_wrong_count": 0,
+  "parser": {
+    "messages": 51978,
+    "true_templates": 29,
+    "our_patterns": 31,
+    "grouping_accuracy": 0.9965,
+    "template_f1": 0.9333,
+    "purity": 1.0
+  }
+}

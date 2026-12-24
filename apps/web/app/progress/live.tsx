@@ -53,7 +53,7 @@ export function Live(){
     <h2 className="text-xl font-semibold mb-4">Latest simulation changes</h2>
     {!data.changes.length&&<p>None recorded yet. Simulate a latency spike on the dashboard.</p>}
     {data.changes.map(c=><details key={c.id} className="py-2 border-b border-slate-800">
-     <summary className="cursor-pointer">{c.service} · {c.fault?'Spike':'Restore'} <span className={c.fault||c.failed?'warn':''}>{c.failed?'Failed':c.latency+' ms'}</span> <small>{clock(c.at)}</small></summary>
+     <summary className="cursor-pointer">{c.service} · {c.fault?'Fault':'Restore'} <span className={c.fault||c.failed?'warn':''}>{c.failed?'Failed':c.latency+' ms'}</span> <small>{clock(c.at)}</small></summary>
      {c.calls.map((call,i)=><p key={i} className="pl-5 pt-1"><small>{call.process} · {call.name} · {call.ms} ms</small></p>)}
     </details>)}
    </section>

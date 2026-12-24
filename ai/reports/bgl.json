@@ -1,0 +1,35 @@
+{
+  "dataset": "BGL",
+  "zenodo_record": "8196385",
+  "lines": 4747963,
+  "malformed_lines": 0,
+  "not_utf8_lines": 0,
+  "anomalous_lines": 348460,
+  "anomaly_share": 0.0734,
+  "alert_categories": 41,
+  "top_alerts": {
+    "KERNDTLB": 152734,
+    "KERNSTOR": 63491,
+    "APPSEV": 49651,
+    "KERNMNTF": 31531,
+    "KERNTERM": 23338
+  },
+  "anomaly_share_by_tenth": [
+    0.4062,
+    0.0676,
+    0.0016,
+    0.0047,
+    0.004,
+    0.0043,
+    0.0643,
+    0.0837,
+    0.0368,
+    0.0607
+  ],
+  "first": "2005-06-03T22:42:50+00:00",
+  "last": "2006-01-04T16:00:05+00:00",
+  "days_with_logs": 215,
+  "days_with_anomalies": 189,
+  "timestamps_going_back": 0,
+  "repeated_lines": 4
+}

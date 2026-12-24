@@ -1,0 +1,16 @@
+{
+  "dataset": "Zookeeper",
+  "zenodo_record": "8275861",
+  "lines": 74273,
+  "labelled_lines": 74273,
+  "empty_messages": 0,
+  "templates_with_wrong_count": 0,
+  "parser": {
+    "messages": 74273,
+    "true_templates": 89,
+    "our_patterns": 84,
+    "grouping_accuracy": 0.9951,
+    "template_f1": 0.8902,
+    "purity": 0.9973
+  }
+}

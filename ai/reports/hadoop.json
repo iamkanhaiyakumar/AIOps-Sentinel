@@ -1,0 +1,16 @@
+{
+  "dataset": "Hadoop",
+  "zenodo_record": "8275861",
+  "lines": 179993,
+  "labelled_lines": 179993,
+  "empty_messages": 0,
+  "templates_with_wrong_count": 0,
+  "parser": {
+    "messages": 179993,
+    "true_templates": 236,
+    "our_patterns": 257,
+    "grouping_accuracy": 0.9111,
+    "template_f1": 0.8722,
+    "purity": 0.9946
+  }
+}

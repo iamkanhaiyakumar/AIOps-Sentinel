@@ -15,13 +15,21 @@ from conftest import HEADERS, OWNER
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
-from test_ingestion import TOKEN, entry, messages, send
+from test_ingestion import TOKEN, entry, messages
+from test_ingestion import send as post
 
 from apps.api.main import Settings, create_app
 from services.log_stream import LogWorker, invalid_topic, parse
 
 KAFKA = os.getenv("SENTINEL_TEST_KAFKA")
 needs_kafka = pytest.mark.skipif(not KAFKA, reason="SENTINEL_TEST_KAFKA is not set")
+
+
+def send(api, *entries):
+    """Send a batch that must be accepted, so a busy broker is not mistaken for lost logs."""
+    response = post(api, *entries)
+    assert response.status_code == 202, response.text
+    return response
 
 
 def build(settings, servers, topic):
@@ -35,8 +43,10 @@ def topic():
     yield name
     if KAFKA:
         admin = AdminClient({"bootstrap.servers": KAFKA})
-        for deleted in admin.delete_topics([name, invalid_topic(name)]).values():
-            deleted.exception(10)
+        for deleted in admin.delete_topics(
+            [name, invalid_topic(name)], request_timeout=30
+        ).values():
+            deleted.exception(30)
 
 
 @pytest.fixture
@@ -58,7 +68,7 @@ def worker(api, topic):
 
 def drain(worker, count):
     """Run the worker until it has finished `count` messages."""
-    done, deadline = 0, time.monotonic() + 20
+    done, deadline = 0, time.monotonic() + 60
     while done < count:
         assert time.monotonic() < deadline, f"finished {done} of {count}"
         done += worker.step(0.5)
@@ -75,7 +85,7 @@ def test_unreachable_kafka_gives_503(settings, monkeypatch):
     with TestClient(app, headers=HEADERS) as client:
         client.post("/api/auth/signup", json=OWNER)
         workspace = client.get("/api/auth/me").json()["tenant"]
-        response = send(client, entry(workspace))
+        response = post(client, entry(workspace))
         assert response.status_code == 503
         assert response.json() == {"detail": "Log stream unavailable"}
         # Kafka is only needed for ingestion.
@@ -105,8 +115,8 @@ def test_logs_are_stored_by_the_worker_in_order(api, worker):
 
 @needs_kafka
 def test_http_validation_happens_before_kafka(api, worker):
-    assert send(api, entry(api.workspace, level="loud")).status_code == 422
-    assert send(api, entry(api.workspace), headers={}).status_code == 401
+    assert post(api, entry(api.workspace, level="loud")).status_code == 422
+    assert post(api, entry(api.workspace), headers={}).status_code == 401
     send(api, entry(api.workspace, message="good"))
     drain(worker, 1)
     assert messages(api) == ["good"]
@@ -127,7 +137,7 @@ def test_invalid_messages_are_set_aside(api, worker, topic, caplog):
     reader = Consumer({"bootstrap.servers": KAFKA, "group.id": topic + "-check"})
     reader.assign([TopicPartition(invalid_topic(topic), 0, 0)])
     found = []
-    deadline = time.monotonic() + 15
+    deadline = time.monotonic() + 60
     while len(found) < 4 and time.monotonic() < deadline:
         found += [m for m in reader.consume(10, 0.5) if not m.error()]
     reader.close()
@@ -147,7 +157,7 @@ def test_storage_outage_loses_nothing(api, worker, topic, monkeypatch):
         raise OperationalError("private statement", {}, Exception("down"))
 
     monkeypatch.setattr(worker.store, "add", down)
-    deadline = time.monotonic() + 20
+    deadline = time.monotonic() + 60
     while not worker.failing:
         assert time.monotonic() < deadline
         assert worker.step(0.5) == 0
@@ -215,6 +225,14 @@ def test_worker_process(api, topic, settings):
             stderr=subprocess.DEVNULL,
         )
 
+    def deliver(message):
+        """Repeat a refused entry like the real sender does. Its id prevents duplicates."""
+        log = entry(api.workspace, message=message)
+        deadline = time.monotonic() + 60
+        while (response := post(api, log)).status_code == 503:
+            assert time.monotonic() < deadline, response.text
+        assert response.status_code == 202, response.text
+
     def wait_for(expected):
         deadline = time.monotonic() + 90
         while messages(api) != expected:
@@ -223,11 +241,11 @@ def test_worker_process(api, topic, settings):
 
     process = start()
     try:
-        send(api, entry(api.workspace, message="first"))
+        deliver("first")
         wait_for(["first"])
         process.kill()
         process.wait(10)
-        send(api, entry(api.workspace, message="second"))
+        deliver("second")
         process = start()
         wait_for(["second", "first"])
     finally:

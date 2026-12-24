@@ -1,0 +1,16 @@
+{
+  "dataset": "OpenSSH",
+  "zenodo_record": "8275861",
+  "lines": 638947,
+  "labelled_lines": 638947,
+  "empty_messages": 0,
+  "templates_with_wrong_count": 0,
+  "parser": {
+    "messages": 638947,
+    "true_templates": 38,
+    "our_patterns": 39,
+    "grouping_accuracy": 0.7794,
+    "template_f1": 0.9091,
+    "purity": 0.9997
+  }
+}

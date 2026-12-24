@@ -15,12 +15,12 @@ from pydantic import (
     ConfigDict,
     Field,
     SecretStr,
-    StrictBool,
 )
 from redis.exceptions import RedisError
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from services.demo_client import DemoClient, DemoUnavailable, parse_urls
+from services.demo_client import DemoClient, DemoUnavailable, Measurement, parse_urls
+from services.faults import FAILING_FAULTS, SLOW_FAULTS, FaultChange
 from services.locks import ProcessLocks, RedisLocks
 from services.log_events import Level, LogEntry, Service, TraceId
 from services.log_store import PAGE, LogStore
@@ -64,10 +64,6 @@ class Member(Credentials, Role):
     pass
 
 
-class Simulation(BaseModel):
-    fault: StrictBool
-
-
 class LogBatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     entries: list[LogEntry] = Field(min_length=1, max_length=100)
@@ -92,9 +88,7 @@ def create_app(
     redis = settings.redis_url
     locks = RedisLocks(redis.get_secret_value()) if redis else ProcessLocks()
     api.state.locks = locks
-    demo = (
-        DemoClient(settings.demo_urls, tracing=tracing, locks=locks) if settings.demo_urls else None
-    )
+    demo = DemoClient(settings.demo_urls, tracing=tracing) if settings.demo_urls else None
     tracer = (tracing or trace.NoOpTracerProvider()).get_tracer("sentinel.api")
 
     @api.middleware("http")
@@ -220,7 +214,7 @@ def create_app(
         return {**store.snapshot(user["tenant"]), "source": "measured" if demo else "simulated"}
 
     @api.put("/api/simulation/{service}")
-    def simulate(service: str, body: Simulation, user=Depends(current)):
+    def simulate(service: str, body: FaultChange, user=Depends(current)):
         if user["role"] not in ("admin", "operator"):
             raise HTTPException(403, "Operator required")
         if service not in SERVICES:
@@ -229,18 +223,29 @@ def create_app(
         # Usernames and workspace ids stay out of telemetry.
         with tracer.start_as_current_span(
             "simulation.change",
-            attributes={"sentinel.service": service, "sentinel.fault": body.fault},
+            # Not which fault: traces may be used to train models.
+            attributes={"sentinel.service": service, "sentinel.fault": bool(body.kind)},
         ) as span:
-            if demo:
-                with demo.lock(service, tenant):
-                    demo.set_fault(service, tenant, body.fault)
-                    latency = demo.probe(service, tenant)
-                    store.sample(service, latency, tenant)
-            else:
-                latency = 1820 if body.fault else SERVICES[service]
-                store.sample(service, latency, tenant)
-            span.set_attribute("sentinel.latency_ms", latency)
+            # Fault, probe and record belong together: a slow probe must not reopen a service
+            # that someone has restored in the meantime.
+            with locks.hold(f"{tenant}:{service}"):
+                if body.kind and store.has_other_incident(tenant, service, body.kind):
+                    raise HTTPException(409, "Restore the service before changing the fault")
+                if demo:
+                    demo.set_fault(service, tenant, body.kind)
+                    measured = demo.probe(service, tenant)
+                else:
+                    measured = Measurement(
+                        SLOW_FAULTS.get(body.kind, SERVICES[service]),
+                        failed=body.kind in FAILING_FAULTS,
+                    )
+                store.sample(service, measured.latency, tenant, measured.failed, body.kind)
+            span.set_attribute("sentinel.latency_ms", measured.latency)
         return overview(user)
+
+    @api.get("/api/incident-causes")
+    def incident_causes(user=Depends(admin), limit: Annotated[int, Query(ge=1, le=1000)] = PAGE):
+        return {"incidents": store.labelled_incidents(user["tenant"], limit)}
 
     # Outside /api, so the dashboard proxy never forwards it.
     @api.post("/ingest/logs", status_code=202, dependencies=[Depends(shipper)])

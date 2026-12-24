@@ -30,7 +30,7 @@ def run():
         credentials(guest, "guest" + suffix, password)
         guest.get_by_role("button", name="Sign in").click()
         expect(guest.locator("b", has_text="Payments").first).to_be_visible()
-        buttons = guest.get_by_text("Simulate latency spike")
+        buttons = guest.get_by_role("button", name="Simulate fault")
         expect(buttons).to_have_count(0)
         role.select_option("operator")
         expect(buttons).to_have_count(3, timeout=12000)
