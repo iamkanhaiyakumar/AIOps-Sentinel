@@ -22,7 +22,7 @@
 
 ## 26 Dec — ML
 
-- [ ] 15. Validate datasets
+- [x] 15. Validate datasets
 - [ ] 16. Exploratory analysis
 - [ ] 17. Features
 - [ ] 18. Isolation Forest

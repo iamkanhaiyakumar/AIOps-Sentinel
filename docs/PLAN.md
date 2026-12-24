@@ -72,7 +72,7 @@ Patterns live in log_patterns per workspace and never mix between workspaces. A 
 
 GET /api/log-patterns lists the most frequent patterns, and GET /api/logs accepts a pattern id. All roles can read both.
 
-The parser is hand-written rather than a library, because it has to keep its state in the database for several processes. Its accuracy on public log datasets has not been measured; that comes with the datasets in task 15.
+The parser is hand-written rather than a library, because it has to keep its state in the database for several processes. Its measured accuracy on five public datasets is in ai/README.md; it is weakest on OpenStack.
 
 ## Log streaming
 With SENTINEL_KAFKA_SERVERS set, POST /ingest/logs checks each batch and publishes it to the Kafka topic sentinel.logs instead of writing to storage. It answers only after Kafka confirms every entry; otherwise it returns 503 and the sender retries. The workspace is the message key, so each workspace's logs stay in order.
@@ -123,7 +123,8 @@ The design system uses shadcn/ui on Tailwind.
 - Statistical baseline alongside Isolation Forest (18).
 - RAG adds reranking to hybrid retrieval and returns citations (31).
 - Engineer feedback on resolved incidents feeds a retraining pipeline, with drift checks (28).
-- DVC versions datasets and MLflow tracks models (15, 21).
+- DVC versions datasets and MLflow tracks models (17, 21). The public archives do not need DVC: ai/datasets.py pins each one to a Zenodo record and checksum. DVC starts with the first derived dataset.
+- Thunderbird (29.6 GiB) is left out for now because it is too large for the development laptop.
 - The fault simulator covers CPU, memory, database latency, connection failures and application errors, and labels each incident with its true cause (13).
 
 ### Delivery

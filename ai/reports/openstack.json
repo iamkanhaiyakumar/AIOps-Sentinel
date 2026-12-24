@@ -1,0 +1,16 @@
+{
+  "dataset": "OpenStack",
+  "zenodo_record": "8275861",
+  "lines": 207632,
+  "labelled_lines": 207632,
+  "empty_messages": 0,
+  "templates_with_wrong_count": 0,
+  "parser": {
+    "messages": 207632,
+    "true_templates": 48,
+    "our_patterns": 39,
+    "grouping_accuracy": 0.3424,
+    "template_f1": 0.7586,
+    "purity": 0.8858
+  }
+}

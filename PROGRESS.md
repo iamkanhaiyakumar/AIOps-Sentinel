@@ -1,3 +1,10 @@
+# 24 Dec 2026 - Dataset validation milestone
+15/56 verified. Task 15 complete: seven public log datasets are pinned to their Zenodo checksums and validated, with reports in ai/reports.
+HDFS (11.2 million lines) and BGL (4.7 million) have no malformed lines or missing labels. BGL's anomalies are very uneven over time, and 10% of HDFS blocks cross an 80% time cut, so ai/README.md sets rules for splitting.
+The log parser was measured for the first time. Grouping accuracy is 0.997 on Apache, 0.995 on Zookeeper, 0.911 on Hadoop, 0.779 on OpenSSH and 0.342 on OpenStack. It was not tuned on this data.
+Nine new unit tests cover downloads, damaged archives, broken lines, label problems and the scoring. The archives were fetched with curl. The script's own download was tested only against a local server, because Zenodo had by then restricted this network for unusual traffic.
+Thunderbird is left out because of its size. DVC is not set up yet; it starts with the first derived dataset.
+
 # 24 Dec 2026 - End-to-end telemetry milestone
 14/56 verified. Task 14 complete: a new test runs two API processes, a demo service and the log worker separately and follows all six faults through traces, logs, the workspace log list and Prometheus.
 154 pytest checks passed against the containers, in parts. The new test also covers an unreachable service and checks that no fault name, workspace id or credential was collected.
