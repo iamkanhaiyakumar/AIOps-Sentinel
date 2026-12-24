@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import URL, make_url
 
 from services.schema import schema_change
@@ -50,8 +50,17 @@ class Monitor:
                 """CREATE TABLE IF NOT EXISTS latest_latency(
                     tenant TEXT NOT NULL, service TEXT NOT NULL, latency INTEGER NOT NULL,
                     PRIMARY KEY(tenant,service))""",
+                # Kept apart from incidents, so the answer never reaches models by accident.
+                """CREATE TABLE IF NOT EXISTS incident_causes(
+                    incident BIGINT PRIMARY KEY, tenant TEXT NOT NULL, cause TEXT NOT NULL)""",
             ]:
                 db.execute(text(sql))
+            columns = {column["name"] for column in inspect(db).get_columns("tenant_incidents")}
+            if "symptom" not in columns:
+                db.execute(
+                    text("""ALTER TABLE tenant_incidents
+                        ADD COLUMN symptom TEXT NOT NULL DEFAULT 'latency'""")
+                )
 
     def create_user(self, username: str, password: str, tenant: str, role: str) -> None:
         hashed = passwords.hash(password)
@@ -122,21 +131,71 @@ class Monitor:
                 == 1
             )
 
-    def sample(self, service: str, latency: int, tenant: str) -> None:
+    def sample(
+        self,
+        service: str,
+        latency: int,
+        tenant: str,
+        failed: bool = False,
+        cause: str | None = None,
+    ) -> None:
+        """Record one measurement. `cause` is the injected fault, known only to the simulator."""
+        values = dict(
+            t=tenant,
+            s=service,
+            ms=latency,
+            now=int(time.time()),
+            symptom="errors" if failed else "latency",
+        )
         with self.engine.begin() as db:
-            sql = (
-                """INSERT INTO tenant_incidents(tenant,service,latency,opened)
-                    VALUES(:t,:s,:ms,:now) ON CONFLICT DO NOTHING"""
-                if latency >= self.threshold
-                else """UPDATE tenant_incidents SET resolved=:now
-                    WHERE tenant=:t AND service=:s AND resolved IS NULL"""
-            )
-            db.execute(text(sql), dict(t=tenant, s=service, ms=latency, now=int(time.time())))
+            if failed or latency >= self.threshold:
+                opened = db.scalar(
+                    text("""INSERT INTO tenant_incidents(tenant,service,latency,opened,symptom)
+                        VALUES(:t,:s,:ms,:now,:symptom) ON CONFLICT DO NOTHING RETURNING id"""),
+                    values,
+                )
+                if opened and cause:
+                    db.execute(
+                        text("INSERT INTO incident_causes VALUES(:id,:t,:cause)"),
+                        dict(id=opened, t=tenant, cause=cause),
+                    )
+            else:
+                db.execute(
+                    text("""UPDATE tenant_incidents SET resolved=:now
+                        WHERE tenant=:t AND service=:s AND resolved IS NULL"""),
+                    values,
+                )
             db.execute(
                 text("""INSERT INTO latest_latency VALUES(:t,:s,:ms)
                 ON CONFLICT(tenant,service) DO UPDATE SET latency=excluded.latency"""),
-                dict(t=tenant, s=service, ms=latency),
+                values,
             )
+
+    def has_other_incident(self, tenant: str, service: str, cause: str) -> bool:
+        """Whether an open incident exists that this fault did not cause."""
+        with self.engine.connect() as db:
+            return bool(
+                db.scalar(
+                    text("""SELECT 1 FROM tenant_incidents
+                        LEFT JOIN incident_causes ON incident=id
+                        WHERE tenant_incidents.tenant=:t AND service=:s AND resolved IS NULL
+                        AND COALESCE(cause,'')!=:cause"""),
+                    dict(t=tenant, s=service, cause=cause),
+                )
+            )
+
+    def labelled_incidents(self, tenant: str, limit: int) -> list[dict]:
+        """Incidents with their true cause, newest first, for training and evaluation."""
+        with self.engine.connect() as db:
+            return [
+                dict(row)
+                for row in db.execute(
+                    text("""SELECT id,service,symptom,latency,opened,resolved,cause
+                        FROM tenant_incidents JOIN incident_causes ON incident=id
+                        WHERE tenant_incidents.tenant=:t ORDER BY id DESC LIMIT :limit"""),
+                    dict(t=tenant, limit=limit),
+                ).mappings()
+            ]
 
     def snapshot(self, tenant: str) -> dict:
         with self.engine.connect() as db:
@@ -144,7 +203,7 @@ class Monitor:
                 dict(r)
                 for r in db.execute(
                     text("""
-                SELECT id,service,latency,opened,resolved FROM tenant_incidents
+                SELECT id,service,symptom,latency,opened,resolved FROM tenant_incidents
                 WHERE tenant=:t ORDER BY (resolved IS NULL) DESC,id DESC LIMIT 50"""),
                     dict(t=tenant),
                 ).mappings()

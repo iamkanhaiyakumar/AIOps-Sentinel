@@ -3,7 +3,7 @@
 The 24–31 December 2026 sprint targets a tested observability and incident investigation product. Each day maps to seven items in TASKS.md. Keep local development free. Release and cloud spending require a separate decision.
 
 ## Current contract
-Next.js proxies requests to FastAPI. GET /api/overview returns threshold in milliseconds, services and up to 50 incidents (active first). PUT /api/simulation/{service} accepts {"fault":true} or {"fault":false}. Supported names are Payments, Authentication and Users. Unknown services return 404 and invalid values return 422. Unix timestamps use seconds. GET /health/live checks the process and /health/ready reads storage.
+Next.js proxies requests to FastAPI. GET /api/overview returns threshold in milliseconds, services and up to 50 incidents (active first). PUT /api/simulation/{service} accepts a fault name, true or false (see Fault simulator). Supported services are Payments, Authentication and Users. Unknown services return 404 and invalid values return 422. Unix timestamps use seconds. GET /health/live checks the process and /health/ready reads storage.
 PostgreSQL or SQLite and a partial unique index keep a single open incident per service across restarts. Without demo services, samples are fixed. No external system is touched.
 
 ## Demo services
@@ -16,6 +16,22 @@ With SENTINEL_REDIS_URL, services/locks.py keeps the simulation lock in Redis, s
 
 Table creation runs under a PostgreSQL advisory lock, because two processes starting on an empty database could otherwise collide. Connections time out after 10 seconds, so an unavailable database gives 503 instead of a hanging request.
 
+## Fault simulator
+services/faults.py defines six faults. PUT /api/simulation/{service} takes one by name; `true` still means latency and `false` restores the service. Each one produces real symptoms in the demo service:
+
+| Fault | What happens | What the log shows |
+|---|---|---|
+| latency | Work waits 1.8 s | High duration only |
+| cpu | One core stays busy | High cpu_ms |
+| memory | 64 MB is held during slow work | High memory_mb |
+| database | The database step takes 1.9 s (a timed wait; there is no real query) | High database_ms |
+| connection | A real connection attempt fails, work answers 503 | Dependency error |
+| error | Work answers 500 | Unhandled error |
+
+An incident opens when work is slow or fails, and its symptom says which. Without demo services the API uses fixed values instead.
+
+The injected fault is stored in incident_causes as the true cause of the incident it opened. It is kept out of logs, traces and the overview, so models cannot read the answer. GET /api/incident-causes returns labelled incidents to workspace admins, for training and evaluation. An open incident keeps its cause: changing to another fault returns 409 until the service is restored. Incidents from before this feature, or opened without a fault, have no cause and are left out.
+
 ## Tracing
 services/telemetry.py builds one tracer provider per process and passes it in explicitly, so tests stay isolated. FastAPI and HTTPX instrumentation carry the W3C traceparent header from the API to the demo services. A simulation.change span records the service, fault and latency. Usernames, workspace ids, cookies and request bodies are not recorded; member URLs contain an opaque account id. Health checks are excluded. Local trace files use a synchronous exporter and are for development only; OTLP export is batched.
 
@@ -25,6 +41,10 @@ infrastructure/otel/collector.yaml receives OTLP over HTTP on loopback. With OTE
 The Collector writes traces and logs to rotating files in the Git-ignored .local-telemetry folder and offers metrics on port 8889 for Prometheus (task 10). It is separate from POST /ingest/logs, which stores workspace logs for the dashboard. The Collector has no authentication and must stay on loopback.
 
 If the Collector is down, requests are not affected. Exports are retried for about 10 seconds and then dropped, and stopping a process can take about 10 seconds longer.
+
+Each process has a random service.instance.id, which Prometheus shows as `instance`. Without it, two API processes report the same series and overwrite each other's counts. A restart starts a new instance; rules and panels add instances together by service.
+
+tests/integration/test_end_to_end.py checks the whole path with two API processes, a demo service and the log worker running separately. For every fault it follows one change through its trace, the logs of both services, the workspace log list and the Prometheus counts, and checks that no fault name, workspace id or credential was collected. The log worker sends logs but no traces or metrics.
 
 ## Prometheus and Grafana
 Both run only with `start-infra.ps1 -Monitoring`, because Grafana alone uses about 300 MB. Prometheus reads the Collector every 10 seconds and keeps up to 7 days or 512 MB. Grafana shows one dashboard from infrastructure/grafana. It is read-only without sign-in, has no admin account and must stay on loopback. These metrics cover whole services, not workspaces, so they are for operators of the platform and are not part of the tenant dashboard.

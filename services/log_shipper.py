@@ -27,7 +27,8 @@ class LogShipper(logging.Handler):
         self.interval = interval
         self.dropped = 0
         self.http = httpx.Client(
-            timeout=5,
+            # Longer than the API waits for Kafka, so a slow batch is not sent twice.
+            timeout=20,
             trust_env=False,
             headers={"X-Sentinel": "1", "Authorization": "Bearer " + token},
         )

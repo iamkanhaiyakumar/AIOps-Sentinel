@@ -3,6 +3,7 @@ import logging
 import os
 import time
 from pathlib import Path
+from uuid import uuid4
 
 from fastapi import FastAPI
 from opentelemetry._logs import LogRecord, SeverityNumber
@@ -27,6 +28,8 @@ from opentelemetry.trace import NoOpTracerProvider
 
 from services.logs import JsonFormatter
 
+# Keeps processes of the same service apart. Without it their metrics overwrite each other.
+INSTANCE = uuid4().hex
 # The default attributes include the Host header, which callers can fill with anything.
 HTTP_ATTRIBUTES = {"http.method", "http.status_code", "http.target"}
 SEVERITY = {
@@ -38,10 +41,14 @@ SEVERITY = {
 }
 
 
+def describe(service: str) -> Resource:
+    return Resource.create({"service.name": service, "service.instance.id": INSTANCE})
+
+
 def meter_provider(service: str, reader: MetricReader) -> MeterProvider:
     return MeterProvider(
         [reader],
-        resource=Resource.create({"service.name": service}),
+        resource=describe(service),
         views=[View(instrument_name="http.server.*", attribute_keys=HTTP_ATTRIBUTES)],
     )
 
@@ -92,7 +99,7 @@ def export_logs_from_env(service: str) -> LoggerProvider | None:
     """Also send process logs to the Collector. Call after configure_logging."""
     if not os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT"):
         return None
-    provider = LoggerProvider(Resource.create({"service.name": service}))
+    provider = LoggerProvider(describe(service))
     provider.add_log_record_processor(BatchLogRecordProcessor(OTLPLogExporter()))
     logging.getLogger().addHandler(OtlpLogHandler(provider, service))
     return provider
@@ -104,7 +111,7 @@ def provider_from_env(service: str) -> TracerProvider | None:
     directory = os.getenv("SENTINEL_TRACE_DIR")
     if not endpoint and not directory:
         return None
-    provider = TracerProvider(resource=Resource.create({"service.name": service}))
+    provider = TracerProvider(resource=describe(service))
     if endpoint:
         provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
     if directory:

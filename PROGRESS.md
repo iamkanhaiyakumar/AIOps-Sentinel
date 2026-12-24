@@ -1,3 +1,17 @@
+# 24 Dec 2026 - End-to-end telemetry milestone
+14/56 verified. Task 14 complete: a new test runs two API processes, a demo service and the log worker separately and follows all six faults through traces, logs, the workspace log list and Prometheus.
+154 pytest checks passed against the containers, in parts. The new test also covers an unreachable service and checks that no fault name, workspace id or credential was collected.
+A defect was found and fixed: two processes of one service overwrote each other's metrics, so 3 and 5 requests were reported as 5. Each process now has its own instance id and both counts are kept.
+One worker test failed once because Kafka stalled on the busy laptop and the API answered 503, as designed. The test now repeats a refused entry like the real sender and passed when run again.
+The dashboard was not changed or rebuilt. The log worker sends no traces or metrics.
+
+# 24 Dec 2026 - Fault simulator milestone
+13/56 verified. Task 13 complete: users choose one of six faults per service (latency, CPU, memory, database, connection, application error), and each incident is stored with its true cause for workspace admins.
+153 pytest checks passed against the containers, in parts. The new ones cover the symptoms of every fault, labels, roles, isolation, invalid faults, refusing a second fault during an open incident, and upgrading an older database.
+The type check and production build passed. Two Chromium flows passed with real demo services: five faults injected and restored with the right symptom, the refusal message, and what each role can do.
+Seven stream and foundation results first failed on the busy laptop. Kafka requests timed out after 3 to 4 seconds, and stack dumps showed the API still importing modules while Windows was paging. Kafka now has up to 8 seconds, log delivery waits 20 instead of 5, and those tests wait longer. All of them passed when run again.
+The database fault is a timed wait, not a real query. The simulated faults are not a measure of detection quality.
+
 # 24 Dec 2026 - Log parsing milestone
 12/56 verified. Task 12 complete: stored logs are grouped into patterns per workspace, and the dashboard lists the patterns and filters logs by them.
 131 pytest checks passed against the containers. The new ones cover masking, grouping, separate outcomes, isolation, repeats, parallel writers, the pattern limit, hostile input and upgrading an older database.

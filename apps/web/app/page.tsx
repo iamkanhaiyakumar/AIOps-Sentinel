@@ -6,8 +6,10 @@ import {Logs} from './logs'
 
 type Service={name:string,latency:number,fault:boolean}
 type Overview={threshold:number,source:'measured'|'simulated',services:Service[],incidents:{
- id:number,service:string,latency:number,opened:number,resolved:number|null
+ id:number,service:string,symptom:'latency'|'errors',latency:number,opened:number,resolved:number|null
 }[]}
+const faults=[['latency','Slow responses'],['cpu','High CPU'],['memory','High memory'],
+ ['database','Slow database'],['connection','Connection failure'],['error','Application error']]
 export default function Page(){
  return <Access>{user=><Dashboard user={user}/>}</Access>
 }
@@ -16,16 +18,21 @@ function Dashboard({user}:{user:User}){
  const [busy,setBusy]=useState(false)
  const [error,setError]=useState(false)
  const [notice,setNotice]=useState('')
+ const [chosen,setChosen]=useState<Record<string,string>>({})
  const version=useRef(0)
  async function sync(service?:Service){
   const id=++version.current
   if(service){setBusy(true);setNotice('')}
   try{
    const res=service?await fetch('/api/simulation/'+service.name,{
-    method:'PUT',headers:{'X-Sentinel':'1','Content-Type':'application/json'},body:JSON.stringify({fault:!service.fault})
+    method:'PUT',headers:{'X-Sentinel':'1','Content-Type':'application/json'},body:JSON.stringify({fault:service.fault?false:chosen[service.name]??'latency'})
    }):await fetch('/api/overview',{cache:'no-store'})
    if(service&&res.status===502){
     setNotice((await res.json()).detail+'. No measurement was recorded.')
+    return
+   }
+   if(service&&res.status===409){
+    setNotice((await res.json()).detail+'.')
     return
    }
    if(!res.ok)throw Error()
@@ -57,15 +64,20 @@ function Dashboard({user}:{user:User}){
      <div className="flex justify-between flex-wrap gap-2"><b>{s.name}</b><span className={s.fault?'warn':''}>● {s.fault?'Degraded':'Healthy'}</span></div>
      <div className="text-4xl my-6 tabular-nums">{s.latency} <small>ms</small></div>
      <div className="bg-slate-700 rounded mb-6"><div className="h-1.5 rounded" style={{width:Math.min(100,s.latency/data.threshold*100)+'%',background:s.fault?'#ff9778':'#64edd0'}}/></div>
-     {user.role!=='viewer'&&<button disabled={busy||error} onClick={()=>sync(s)}>{s.fault?'Restore service':'Simulate latency spike'}</button>}
+     {user.role!=='viewer'&&<>
+      {!s.fault&&<label className="mb-3">Fault<select aria-label={'Fault for '+s.name} disabled={busy||error}
+       value={chosen[s.name]??'latency'} onChange={e=>setChosen({...chosen,[s.name]:e.target.value})}>
+       {faults.map(([kind,label])=><option key={kind} value={kind}>{label}</option>)}</select></label>}
+      <button disabled={busy||error} onClick={()=>sync(s)}>{s.fault?'Restore service':'Simulate fault'}</button>
+     </>}
     </section>)}
    </div>
    <h2 className="text-xl font-semibold mt-10 mb-4">Incidents <small aria-live="polite"> · {count} open</small></h2>
    <section>
-   {!data.incidents.length&&<p>No incidents yet. Simulate a latency spike above to open one.</p>}
+   {!data.incidents.length&&<p>No incidents yet. Simulate a fault above to open one.</p>}
    {data.incidents.map(i=><article key={i.id} className="flex flex-wrap gap-4 py-3 items-center border-b border-slate-800">
     <small>INC-{String(i.id).padStart(3,'0')}</small><b>{i.service}</b>
-    <p>High latency · {i.latency} ms</p><small>{new Date(i.opened*1000).toLocaleString()}</small>
+    <p>{i.symptom==='errors'?'Requests failing':'High latency'} · {i.latency} ms</p><small>{new Date(i.opened*1000).toLocaleString()}</small>
     <span className={'ml-auto '+(i.resolved?'':'warn')}>{i.resolved?'Resolved':'Open'}</span>
    </article>)}
    </section>

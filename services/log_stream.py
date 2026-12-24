@@ -48,8 +48,8 @@ def ensure_topics(servers: str, topic: str) -> None:
             config={"retention.ms": str(7 * DAY_MS), "retention.bytes": str(16 * 1024 * 1024)},
         ),
     ]
-    admin = AdminClient(client_config(servers) | {"socket.timeout.ms": 3000})
-    for created in admin.create_topics(wanted, operation_timeout=3, request_timeout=3).values():
+    admin = AdminClient(client_config(servers) | {"socket.timeout.ms": 8000})
+    for created in admin.create_topics(wanted, operation_timeout=8, request_timeout=8).values():
         try:
             created.result()
         except KafkaException as exc:
@@ -67,8 +67,8 @@ class LogPublisher:
                 "acks": "all",
                 "enable.idempotence": True,
                 "linger.ms": 5,
-                "request.timeout.ms": 3000,
-                "delivery.timeout.ms": 4000,
+                "request.timeout.ms": 5000,
+                "delivery.timeout.ms": 8000,
             }
         )
         self._topics = threading.Lock()
@@ -95,7 +95,7 @@ class LogPublisher:
                 self.producer.produce(topic, value, key=key, headers=headers, on_delivery=delivered)
         except (BufferError, KafkaException) as exc:
             raise StreamUnavailable("produce") from exc
-        deadline = time.monotonic() + 6
+        deadline = time.monotonic() + 10
         # Another thread's poll may run these callbacks, so wait on the count.
         while len(confirmed) < len(messages) and time.monotonic() < deadline:
             self.producer.poll(0.05)

@@ -17,8 +17,8 @@
 - [x] 10. Prometheus and Grafana
 - [x] 11. Kafka streaming
 - [x] 12. Log parsing
-- [ ] 13. Fault simulator
-- [ ] 14. Verify telemetry end to end
+- [x] 13. Fault simulator
+- [x] 14. Verify telemetry end to end
 
 ## 26 Dec — ML
 

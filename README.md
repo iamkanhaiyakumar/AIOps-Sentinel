@@ -20,7 +20,7 @@ npm run build
 npm start
 ```
 
-Open http://127.0.0.1:3000 and create a workspace. Select **Simulate latency spike**. Verify one incident appears. Select **Restore service** and check its resolved status. API explorer at http://127.0.0.1:8765/docs. Keep both services on loopback. Use the admin panel to add viewers or operators.
+Open http://127.0.0.1:3000 and create a workspace. Choose a fault and select **Simulate fault**. Verify one incident appears. Select **Restore service** and check its resolved status. API explorer at http://127.0.0.1:8765/docs. Keep both services on loopback. Use the admin panel to add viewers or operators.
 
 ### Demo services
 By default latency is simulated. To measure it from three separate local processes, run `.\start-demo.ps1` in its own terminal, then start the API in another one with:
