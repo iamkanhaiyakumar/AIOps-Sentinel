@@ -1,3 +1,16 @@
+# 24 Dec 2026 - Log parsing milestone
+12/56 verified. Task 12 complete: stored logs are grouped into patterns per workspace, and the dashboard lists the patterns and filters logs by them.
+131 pytest checks passed against the containers. The new ones cover masking, grouping, separate outcomes, isolation, repeats, parallel writers, the pattern limit, hostile input and upgrading an older database.
+The type check and production build passed. A Chromium flow with real demo services passed: patterns appear with counts, filter the logs and clear again, and the page fits a phone width.
+Four tests first failed when everything ran at once on the busy 2-core laptop: the 3 second database connect limit was too short, and a worker was slow to start. The limit is now 10 seconds and the worker test waits longer. The suite then passed in parts, with Grafana and Prometheus running only for their own tests.
+Accuracy on public log datasets is not measured yet.
+
+# 24 Dec 2026 - Kafka streaming milestone
+11/56 verified. Task 11 complete: with Kafka 4.4.0 enabled, the API publishes checked logs to a topic and a separate worker stores them. Invalid messages are set aside and older logs can be replayed.
+108 pytest checks passed against the containers. The stream tests cover order, workspace isolation, repeats, invalid messages, a storage outage, a crash between storing and committing, replay, and killing the real worker process.
+Checked by hand with separate processes: a demo log reached the dashboard API in 2.5 seconds. With Kafka stopped, the application kept working, and both waiting logs arrived 21.5 seconds after the restart began, without loss or repeats.
+Only logs are streamed. Metrics and traces still go through the Collector. The dashboard was not changed or rebuilt.
+
 # 23 Dec 2026 - Prometheus and Grafana milestone
 10/56 verified. Task 10 complete: Prometheus 3.17.0 stores service metrics from the Collector and Grafana 13.4.1 shows them in a provisioned dashboard with three alert rules.
 92 pytest checks passed against the containers, covering the path from a demo service to Prometheus, every dashboard query, read-only access and the alert rules through promtool.

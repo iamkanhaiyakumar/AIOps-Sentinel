@@ -1,6 +1,7 @@
 import json
 import logging
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import get_args
 from uuid import uuid4
 
@@ -56,6 +57,7 @@ def test_ingest_and_read(api):
     assert send(api, entry(api.workspace, trace_id=trace_id)).json() == {"stored": 1}
     row = api.get("/api/logs").json()["logs"][0]
     assert row.pop("seq") > 0
+    assert row.pop("pattern") > 0
     assert row == {
         "service": "Users",
         "level": "info",
@@ -234,3 +236,72 @@ def test_demo_service_logs_symptoms_only(caplog):
         ("WARNING", "work exceeded its time budget"),
     ]
     assert rows[1].fields["duration_ms"] >= 1800
+
+
+def patterns(client, **params):
+    return client.get("/api/log-patterns", params=params).json()["patterns"]
+
+
+def test_logs_are_grouped_into_patterns(api):
+    repeated = entry(api.workspace, message="payment 7 failed after 120ms", level="error")
+    send(api, repeated, entry(api.workspace, message="payment 8 failed after 99ms", level="error"))
+    send(api, repeated, entry(api.workspace, message="ready"))
+    first, second = patterns(api)
+    assert first["template"] == "payment <num> failed after <num>ms"
+    # The repeated entry is not counted again.
+    assert (first["count"], first["level"], second["count"]) == (2, "error", 1)
+    assert len(patterns(api, limit=1)) == 1
+    assert messages(api, pattern=first["id"]) == [
+        "payment 8 failed after 99ms",
+        "payment 7 failed after 120ms",
+    ]
+    for bad in ({"limit": 0}, {"limit": 101}):
+        assert api.get("/api/log-patterns", params=bad).status_code == 422
+    for bad in ("0", "x"):
+        assert api.get("/api/logs", params={"pattern": bad}).status_code == 422
+
+
+def test_patterns_are_isolated(api):
+    other = TestClient(api.app, headers=HEADERS)
+    assert other.get("/api/log-patterns").status_code == 401
+    other.post("/api/auth/signup", json=dict(OWNER, username="other"))
+    send(api, entry(api.workspace, message="private words"))
+    (mine,) = patterns(api)
+    assert not patterns(other)
+    assert not messages(other, pattern=mine["id"])
+    send(api, entry(other.get("/api/auth/me").json()["tenant"], message="private words"))
+    (theirs,) = patterns(other)
+    assert theirs["id"] != mine["id"]
+    assert patterns(api) == [mine]
+
+
+def test_old_patterns_make_room_for_new_ones(api):
+    small = LogStore(api.app.state.store.engine, patterns=2)
+    for number, word in enumerate(("alpha", "beta", "gamma")):
+        row = entry(api.workspace, message=word)
+        small.add([row | {"tenant": row.pop("workspace"), "trace": None, "at": number}])
+    assert {row["template"] for row in patterns(api)} == {"beta", "gamma"}
+    assert len(messages(api)) == 3
+
+
+def test_parallel_writers_share_a_pattern(api):
+    def write(number):
+        return send(api, entry(api.workspace, message=f"job {number} done")).status_code
+
+    with ThreadPoolExecutor(6) as pool:
+        assert set(pool.map(write, range(24))) == {202}
+    (only,) = patterns(api)
+    assert only["count"] == 24
+
+
+def test_databases_from_before_patterns_are_upgraded(api):
+    engine = api.app.state.store.engine
+    send(api, entry(api.workspace, message="old"))
+    with engine.begin() as db:
+        db.execute(text("ALTER TABLE logs DROP COLUMN pattern"))
+        db.execute(text("DROP TABLE log_patterns"))
+    LogStore(engine)
+    send(api, entry(api.workspace, message="new"))
+    assert messages(api) == ["new", "old"]
+    assert [row["pattern"] is None for row in api.get("/api/logs").json()["logs"]] == [False, True]
+    assert [row["template"] for row in patterns(api)] == ["new"]
