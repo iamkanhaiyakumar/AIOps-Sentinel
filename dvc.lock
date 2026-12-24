@@ -68,3 +68,295 @@ stages:
       hash: md5
       md5: 1392f53754a3d9d8c0a14bbba61657c1
       size: 2432034
+  incidents:
+    cmd: python -m ai.incidents
+    deps:
+    - path: ai/incidents.py
+      hash: md5
+      md5: 064b844105f16bc00d973ae759cb40e2
+      size: 3076
+    - path: demo/service.py
+      hash: md5
+      md5: b78260e3d8816bead8a9108eb239bfef
+      size: 6000
+    - path: services/faults.py
+      hash: md5
+      md5: 7f9d4cadd965f3f8191df8bd2c76a509
+      size: 924
+    outs:
+    - path: data/processed/incidents.jsonl
+      hash: md5
+      md5: 2e4996c66dce23c47a1be0d4cc4842d3
+      size: 125108
+  classify:
+    cmd: python -m ai.classify
+    deps:
+    - path: ai/classify.py
+      hash: md5
+      md5: a89987aaa6509fe1f78c2cd8bf04ddd5
+      size: 8890
+    - path: data/processed/bgl.parquet
+      hash: md5
+      md5: b2b83aada87012b35ff63d4f7179c42a
+      size: 240581
+    - path: data/processed/incidents.jsonl
+      hash: md5
+      md5: 2e4996c66dce23c47a1be0d4cc4842d3
+      size: 125108
+    - path: data/raw/loghub/BGL.zip
+      hash: md5
+      md5: 4452953c470f2d95fcb32d5f6e733f7a
+      size: 57489019
+    - path: services/log_parser.py
+      hash: md5
+      md5: 46dbd5b2553ac62c0bd43277f80018ac
+      size: 4080
+    outs:
+    - path: ai/reports/classification.json
+      hash: md5
+      md5: 750efa108687fd7109b177b1aaf6ac59
+      size: 7584
+    - path: data/models/incident-cause.joblib
+      hash: md5
+      md5: 1c1105aad0896462be05d956f6653539
+      size: 539475
+  forecast:
+    cmd: python -m ai.forecast
+    deps:
+    - path: ai/anomaly.py
+      hash: md5
+      md5: c5f601343f553c8d36f12eef4013b253
+      size: 8645
+    - path: ai/forecast.py
+      hash: md5
+      md5: 1cc15754252959d04b02bf107ef49aec
+      size: 6601
+    - path: ai/reports/features.json
+      hash: md5
+      md5: f3163070a5fcececd0e782178278a438
+      size: 7714
+    - path: data/processed/bgl.parquet
+      hash: md5
+      md5: b2b83aada87012b35ff63d4f7179c42a
+      size: 240581
+    outs:
+    - path: ai/reports/forecast.json
+      hash: md5
+      md5: 3e0ac5b0fc033e5661eaa9c38b8cd083
+      size: 5079
+    - path: data/models/forecast-bgl.joblib
+      hash: md5
+      md5: db305b03239414d73c743c02b8d0d7cf
+      size: 42546
+  sequences:
+    cmd: python -m ai.sequences
+    deps:
+    - path: ai/reports/features.json
+      hash: md5
+      md5: f3163070a5fcececd0e782178278a438
+      size: 7714
+    - path: ai/sequences.py
+      hash: md5
+      md5: b996d761998ed08fa9d43fc0e1a02a85
+      size: 6306
+    - path: data/processed/bgl.parquet
+      hash: md5
+      md5: b2b83aada87012b35ff63d4f7179c42a
+      size: 240581
+    - path: data/processed/hdfs.parquet
+      hash: md5
+      md5: 0c6e6d006c121e12ea15172ed49e9016
+      size: 10790865
+    - path: data/raw/loghub/HDFS_v1.zip
+      hash: md5
+      md5: 76a24b4d9a6164d543fb275f89773260
+      size: 186645559
+    outs:
+    - path: ai/reports/sequences.json
+      hash: md5
+      md5: e6ab8549ed552ccc0202951dd9804b72
+      size: 674
+    - path: data/processed/sequences-bgl.npz
+      hash: md5
+      md5: 1ab7f87de7908dabaf40465567e92c0a
+      size: 114735
+    - path: data/processed/sequences-hdfs.npz
+      hash: md5
+      md5: 1c6819396421988bfcc3fd8c27382142
+      size: 1854356
+  autoencoder:
+    cmd: python -m ai.autoencoder
+    deps:
+    - path: ai/anomaly.py
+      hash: md5
+      md5: c5f601343f553c8d36f12eef4013b253
+      size: 8645
+    - path: ai/autoencoder.py
+      hash: md5
+      md5: 8cf5e6c992bd0b7dca03880b8c750cc1
+      size: 6898
+    - path: ai/reports/features.json
+      hash: md5
+      md5: f3163070a5fcececd0e782178278a438
+      size: 7714
+    - path: ai/sequences.py
+      hash: md5
+      md5: b996d761998ed08fa9d43fc0e1a02a85
+      size: 6306
+    - path: data/processed/bgl.parquet
+      hash: md5
+      md5: b2b83aada87012b35ff63d4f7179c42a
+      size: 240581
+    - path: data/processed/hdfs.parquet
+      hash: md5
+      md5: 0c6e6d006c121e12ea15172ed49e9016
+      size: 10790865
+    outs:
+    - path: ai/reports/autoencoder.json
+      hash: md5
+      md5: 21c99919d82a5d4360ea1e1d0aeb1f1c
+      size: 7016
+    - path: data/models/autoencoder-bgl.joblib
+      hash: md5
+      md5: 20d55ccf86cab47ab1e8c555156dca7f
+      size: 99971
+    - path: data/models/autoencoder-hdfs.joblib
+      hash: md5
+      md5: c61d092a93bcf7f2750cb6cfa9f3b18c
+      size: 46163
+  evaluate:
+    cmd: python -m ai.evaluate
+    deps:
+    - path: ai/evaluate.py
+      hash: md5
+      md5: f4558a6dcc37d6e0dee3b4ff2534cc86
+      size: 3614
+    - path: ai/reports/anomaly.json
+      hash: md5
+      md5: 4e9f6b973d3e72c4d86f0312ad347fa1
+      size: 9853
+    - path: ai/reports/autoencoder.json
+      hash: md5
+      md5: 21c99919d82a5d4360ea1e1d0aeb1f1c
+      size: 7016
+    - path: ai/reports/classification.json
+      hash: md5
+      md5: 750efa108687fd7109b177b1aaf6ac59
+      size: 7584
+    - path: ai/reports/forecast.json
+      hash: md5
+      md5: 3e0ac5b0fc033e5661eaa9c38b8cd083
+      size: 5079
+    - path: ai/reports/lstm.json
+      hash: md5
+      md5: 0d84904339e613da4162cc983de85603
+      size: 5056
+    outs:
+    - path: ai/reports/evaluation.json
+      hash: md5
+      md5: 34b9bc1f5b686192694e0ada7f0a264f
+      size: 12655
+  lstm:
+    cmd: python -m ai.lstm
+    deps:
+    - path: ai/anomaly.py
+      hash: md5
+      md5: c5f601343f553c8d36f12eef4013b253
+      size: 8645
+    - path: ai/forecast.py
+      hash: md5
+      md5: 1cc15754252959d04b02bf107ef49aec
+      size: 6601
+    - path: ai/lstm.py
+      hash: md5
+      md5: 3b8798459f779a7a85720a2a4685b226
+      size: 12273
+    - path: ai/sequences.py
+      hash: md5
+      md5: b996d761998ed08fa9d43fc0e1a02a85
+      size: 6306
+    - path: data/processed/sequences-bgl.npz
+      hash: md5
+      md5: 1ab7f87de7908dabaf40465567e92c0a
+      size: 114735
+    - path: data/processed/sequences-hdfs.npz
+      hash: md5
+      md5: 1c6819396421988bfcc3fd8c27382142
+      size: 1854356
+    outs:
+    - path: ai/reports/lstm.json
+      hash: md5
+      md5: 0d84904339e613da4162cc983de85603
+      size: 5056
+    - path: data/models/lstm-bgl.joblib
+      hash: md5
+      md5: 68f695e0b036e1cdeca1763670ca341c
+      size: 100875
+    - path: data/models/lstm-hdfs.joblib
+      hash: md5
+      md5: 329157436ef9cd4f53cbb07b12056340
+      size: 27270
+  compare:
+    cmd: python -m ai.compare
+    deps:
+    - path: ai/compare.py
+      hash: md5
+      md5: d15fee73aa0e5b67900e830fe31c9e01
+      size: 13331
+    - path: ai/reports/evaluation.json
+      hash: md5
+      md5: 34b9bc1f5b686192694e0ada7f0a264f
+      size: 12655
+    - path: data/models/anomaly-bgl.joblib
+      hash: md5
+      md5: f09e01840dfcc297f5b41b6a2198e736
+      size: 4013794
+    - path: data/models/anomaly-hdfs.joblib
+      hash: md5
+      md5: 1392f53754a3d9d8c0a14bbba61657c1
+      size: 2432034
+    - path: data/models/autoencoder-bgl.joblib
+      hash: md5
+      md5: 20d55ccf86cab47ab1e8c555156dca7f
+      size: 99971
+    - path: data/models/autoencoder-hdfs.joblib
+      hash: md5
+      md5: c61d092a93bcf7f2750cb6cfa9f3b18c
+      size: 46163
+    - path: data/models/forecast-bgl.joblib
+      hash: md5
+      md5: db305b03239414d73c743c02b8d0d7cf
+      size: 42546
+    - path: data/models/lstm-bgl.joblib
+      hash: md5
+      md5: 68f695e0b036e1cdeca1763670ca341c
+      size: 100875
+    - path: data/models/lstm-hdfs.joblib
+      hash: md5
+      md5: 329157436ef9cd4f53cbb07b12056340
+      size: 27270
+    - path: data/processed/bgl.parquet
+      hash: md5
+      md5: b2b83aada87012b35ff63d4f7179c42a
+      size: 240581
+    - path: data/processed/hdfs.parquet
+      hash: md5
+      md5: 0c6e6d006c121e12ea15172ed49e9016
+      size: 10790865
+    - path: data/processed/sequences-bgl.npz
+      hash: md5
+      md5: 1ab7f87de7908dabaf40465567e92c0a
+      size: 114735
+    - path: data/processed/sequences-hdfs.npz
+      hash: md5
+      md5: 1c6819396421988bfcc3fd8c27382142
+      size: 1854356
+    outs:
+    - path: ai/reports/comparison.json
+      hash: md5
+      md5: 4d951f5ac289eb8e24da46c5e75b1eba
+      size: 7660
+    - path: ai/reports/comparison.png
+      hash: md5
+      md5: f924f8adb562b40d5773c2058f6a869c
+      size: 88891

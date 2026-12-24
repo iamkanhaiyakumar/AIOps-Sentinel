@@ -1,3 +1,25 @@
+# 24 Dec 2026 - LSTM and model comparison milestone
+25/56 verified. Tasks 24 and 25 complete.
+24: One LSTM learns the usual order of events in HDFS, another predicts alerts in BGL from the last hours. Test F1 on HDFS is 0.78, about the same as a plain list of known sequences (0.79) and below the autoencoder on event counts (0.996). For alerts in the next hour the PR-AUC is 0.19, like XGBoost and logistic regression.
+25: All saved models were loaded again and compared on the same test rows; every file gave the score of its report. The rule "any FATAL line" is clearly better than every model on BGL. The autoencoder is slightly but clearly better than the list of normal rows on the HDFS test period. No forecast is clearly better than logistic regression.
+No model is approved, so the live application should start with the simple methods. The three LSTMs were added to MLflow, which now holds 13 versions, and gave the same results after loading.
+The test suite without containers gave 149 passed and 29 skipped; the 5 registry tests pass in the MLflow environment. The container tests were not run, because no application code changed.
+
+# 24 Dec 2026 - Prediction, model registry and autoencoder milestone
+23/56 verified. Tasks 20 to 23 complete.
+20: XGBoost predicts whether the next hour brings an alert in BGL. Test PR-AUC is 0.19, no better than logistic regression (0.20) and far below the target of 0.80. It warns of only 2% of the alerts that follow a quiet hour, so it must not be shown as a failure forecast.
+21: All methods are judged by one fixed rule and recorded in MLflow, with 10 registered model versions. No model is approved: each one loses to a simple method on validation or misses its target. The best model of each task was loaded back from the registry and gave the same scores, and registering twice added nothing.
+22: HDFS becomes 575,061 event sequences, which match the feature table exactly, and BGL windows of 24 hours.
+23: An autoencoder reaches F1 0.996 on the HDFS test period. It was checked for leakage; the dataset is easy, and a plain list of normal rows gets 0.978. On BGL it scores 0.71, against 0.87 for the rule "any FATAL line".
+The test suite without containers gave 136 passed and 29 skipped; the 5 registry tests pass in the MLflow environment. The container tests were not run, because no application code changed. No model is connected to the live application yet.
+
+# 24 Dec 2026 - Incident classifier milestone
+19/56 verified. Task 19 complete: a Random Forest and text embeddings predict the cause, alert category and severity.
+On 360 simulated incidents the forest finds the cause from the measurements in all but one case, for services it never saw; a hand-written rule finds all. Simulated faults are much clearer than real ones. The message text alone reaches only 0.50, because four causes log the same message.
+On real BGL alerts the test accuracy is 0.70 for both models, with macro F1 0.50 and 0.45, below the target of 0.85. Nearly all errors are categories that did not exist in the training period.
+Severity is right for 96% of the distinct test messages but only 43% of the log lines, because two new and very frequent messages are misjudged. Always answering INFO gets 87% of the lines.
+Five new unit tests pass. The models are not connected to the live application yet.
+
 # 24 Dec 2026 - Isolation Forest milestone
 18/56 verified. Task 18 complete: an Isolation Forest is trained and compared with a simple rule and a statistical baseline on an unseen test period.
 The forest does not win. On BGL it scores F1 0.59 against 0.87 for the rule "any FATAL line"; on HDFS 0.52 against 0.87 for the distance from the average. Five random seeds gave nearly the same results. The target of 0.90 is not reached by any method.

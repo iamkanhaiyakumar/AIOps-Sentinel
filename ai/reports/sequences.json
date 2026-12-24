@@ -1,0 +1,29 @@
+{
+  "hdfs": {
+    "row": "the ordered events of one block",
+    "blocks": 575061,
+    "events": 11175629,
+    "blocks_that_differ_from_the_feature_table": 0,
+    "labels_that_differ_from_the_feature_table": 0,
+    "length": {
+      "shortest": 2,
+      "median": 19,
+      "p99": 33,
+      "longest": 298
+    },
+    "distinct_sequences": 18373,
+    "blocks_with_a_sequence_unknown_in_training": {
+      "validation": 1493,
+      "test": 1168
+    }
+  },
+  "bgl": {
+    "row": "24 consecutive hours, ending with the hour to judge",
+    "features": 77,
+    "windows": {
+      "train": 3069,
+      "validation": 1031,
+      "test": 1031
+    }
+  }
+}

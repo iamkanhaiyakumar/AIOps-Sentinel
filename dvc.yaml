@@ -25,3 +25,110 @@ stages:
       - data/models/anomaly-hdfs.joblib
       - ai/reports/anomaly.json:
           cache: false
+  incidents:
+    # Injects real faults, so times differ a little on every run.
+    cmd: python -m ai.incidents
+    deps:
+      - ai/incidents.py
+      - demo/service.py
+      - services/faults.py
+    outs:
+      - data/processed/incidents.jsonl
+  classify:
+    cmd: python -m ai.classify
+    deps:
+      - ai/classify.py
+      - data/processed/incidents.jsonl
+      - data/processed/bgl.parquet
+      - data/raw/loghub/BGL.zip
+      - services/log_parser.py
+    outs:
+      - data/models/incident-cause.joblib
+      - ai/reports/classification.json:
+          cache: false
+  forecast:
+    cmd: python -m ai.forecast
+    deps:
+      - ai/anomaly.py
+      - ai/forecast.py
+      - ai/reports/features.json
+      - data/processed/bgl.parquet
+    outs:
+      - data/models/forecast-bgl.joblib
+      - ai/reports/forecast.json:
+          cache: false
+  sequences:
+    cmd: python -m ai.sequences
+    deps:
+      - ai/sequences.py
+      - ai/reports/features.json
+      - data/processed/bgl.parquet
+      - data/processed/hdfs.parquet
+      - data/raw/loghub/HDFS_v1.zip
+    outs:
+      - data/processed/sequences-bgl.npz
+      - data/processed/sequences-hdfs.npz
+      - ai/reports/sequences.json:
+          cache: false
+  autoencoder:
+    cmd: python -m ai.autoencoder
+    deps:
+      - ai/anomaly.py
+      - ai/autoencoder.py
+      - ai/sequences.py
+      - ai/reports/features.json
+      - data/processed/bgl.parquet
+      - data/processed/hdfs.parquet
+    outs:
+      - data/models/autoencoder-bgl.joblib
+      - data/models/autoencoder-hdfs.joblib
+      - ai/reports/autoencoder.json:
+          cache: false
+  evaluate:
+    cmd: python -m ai.evaluate
+    deps:
+      - ai/evaluate.py
+      - ai/reports/anomaly.json
+      - ai/reports/autoencoder.json
+      - ai/reports/classification.json
+      - ai/reports/forecast.json
+      - ai/reports/lstm.json
+    outs:
+      - ai/reports/evaluation.json:
+          cache: false
+  lstm:
+    cmd: python -m ai.lstm
+    deps:
+      - ai/anomaly.py
+      - ai/forecast.py
+      - ai/lstm.py
+      - ai/sequences.py
+      - data/processed/sequences-bgl.npz
+      - data/processed/sequences-hdfs.npz
+    outs:
+      - data/models/lstm-bgl.joblib
+      - data/models/lstm-hdfs.joblib
+      - ai/reports/lstm.json:
+          cache: false
+  compare:
+    # Loads every saved model again. Speeds depend on the computer and differ on every run.
+    cmd: python -m ai.compare
+    deps:
+      - ai/compare.py
+      - ai/reports/evaluation.json
+      - data/models/anomaly-bgl.joblib
+      - data/models/anomaly-hdfs.joblib
+      - data/models/autoencoder-bgl.joblib
+      - data/models/autoencoder-hdfs.joblib
+      - data/models/forecast-bgl.joblib
+      - data/models/lstm-bgl.joblib
+      - data/models/lstm-hdfs.joblib
+      - data/processed/bgl.parquet
+      - data/processed/hdfs.parquet
+      - data/processed/sequences-bgl.npz
+      - data/processed/sequences-hdfs.npz
+    outs:
+      - ai/reports/comparison.json:
+          cache: false
+      - ai/reports/comparison.png:
+          cache: false
