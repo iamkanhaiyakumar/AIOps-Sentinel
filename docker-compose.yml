@@ -39,6 +39,34 @@ services:
       - "127.0.0.1:${COLLECTOR_HEALTH_PORT:-13133}:13133"
     mem_limit: 128m
     # The image has no shell for a healthcheck, so start-infra.ps1 polls the health port.
+  kafka:
+    image: apache/kafka-native:4.4.0
+    profiles: [streaming]
+    stop_grace_period: 40s
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://localhost:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://127.0.0.1:${KAFKA_PORT:-9092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      # The image runs as appuser, which can only write to its own folders.
+      KAFKA_LOG_DIRS: /home/appuser/data
+      # The application creates its topics with explicit limits.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_OFFSETS_TOPIC_NUM_PARTITIONS: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    volumes: ["stream:/home/appuser"]
+    ports: ["127.0.0.1:${KAFKA_PORT:-9092}:9092"]
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "9092"]
+      interval: 5s
+      retries: 12
   prometheus:
     image: prom/prometheus:v3.17.0
     profiles: [monitoring]
@@ -84,3 +112,4 @@ services:
 volumes:
   db:
   metrics:
+  stream:

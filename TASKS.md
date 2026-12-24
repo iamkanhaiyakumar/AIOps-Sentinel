@@ -15,8 +15,8 @@
 - [x] 8. OpenTelemetry
 - [x] 9. Log ingestion
 - [x] 10. Prometheus and Grafana
-- [ ] 11. Kafka streaming
-- [ ] 12. Log parsing
+- [x] 11. Kafka streaming
+- [x] 12. Log parsing
 - [ ] 13. Fault simulator
 - [ ] 14. Verify telemetry end to end
 

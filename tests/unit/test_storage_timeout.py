@@ -15,4 +15,4 @@ def test_silent_postgres_fails_quickly():
         started = time.monotonic()
         with pytest.raises(OperationalError):
             Monitor(Path("unused.db"), 500, url)
-        assert time.monotonic() - started < 15
+        assert time.monotonic() - started < 30

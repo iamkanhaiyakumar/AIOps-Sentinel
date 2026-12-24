@@ -49,8 +49,21 @@ The API and demo services write one JSON object per line to stderr, with method,
 ### Log ingestion
 `start-demo.ps1` and `start-api.ps1` create and share a local token in `.local-ingest.token`, which Git ignores. Demo services then send their logs to the API, and the dashboard lists them under **Recent logs**. If the API is not on port 8765, set `SENTINEL_INGEST_URL` in the demo terminal first. Without the scripts, set the same `SENTINEL_INGEST_TOKEN` in both terminals.
 
+Similar messages are grouped under **Log patterns**. Select a pattern to see only its logs.
+
+### Log streaming with Kafka
+Run each in its own terminal, with Docker Desktop open:
+
+```powershell
+.\start-demo.ps1
+.\start-api.ps1 -Streaming
+.\start-worker.ps1
+```
+
+Logs then go through Kafka before they reach the dashboard. To store older logs again, run `.\start-worker.ps1 -ReplaySince 2026-12-24T00:00:00+05:30`.
+
 ### Prometheus and Grafana
-`.\start-infra.ps1 -Monitoring` also starts Prometheus (http://127.0.0.1:9090) and Grafana (http://127.0.0.1:3001, no sign-in). The first start takes a minute or two. Start the demo services and API with `-Docker` to fill the dashboard. `docker compose --profile monitoring stop` stops everything.
+`.\start-infra.ps1 -Monitoring` also starts Prometheus (http://127.0.0.1:9090) and Grafana (http://127.0.0.1:3001, no sign-in). The first start takes a minute or two. Start the demo services and API with `-Docker` to fill the dashboard. `docker compose --profile "*" stop` stops everything.
 
 `test-docker.ps1` starts monitoring too, and its test metrics stay visible in Grafana for a while.
 
@@ -70,7 +83,7 @@ Optional. With Docker Desktop running:
 .\start-infra.ps1
 .\start-api.ps1 -Docker
 .\test-docker.ps1
-docker compose --profile monitoring stop
+docker compose --profile "*" stop
 ```
 
 The first script creates a Git-ignored `.env` with a random password and starts the containers. `-Docker` makes the API use them; this database is separate from the default one, so sign up again there. `test-docker.ps1` runs the tests in their own database. The last command keeps the data. The password only applies when the database is first created. Port numbers can be changed in `.env`; see `.env.example`.

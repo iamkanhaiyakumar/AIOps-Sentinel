@@ -11,3 +11,7 @@ button{background:#1b3042;border:1px solid #344859;border-radius:8px;padding:10p
 button:hover{border-color:#64edd0}
 button:disabled{opacity:.5}
 label{display:block;color:#b9cbd8;font-size:14px}input,select{display:block;background:#081622;border:1px solid #344859;color:white;border-radius:8px;padding:10px;max-width:100%}label input,label select{width:100%;margin-top:6px}button.primary{background:#64edd0;color:#08151b;font-weight:bold}button.w-auto{width:auto}
+code{font:13px monospace;color:#f2f6fa;overflow-wrap:anywhere}
+.pattern{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;text-align:left;margin-top:8px}
+.pattern.selected{border-color:#64edd0}
+button.link{width:auto;padding:4px 10px;margin-left:8px}

@@ -3,11 +3,11 @@ $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $names = 'SENTINEL_DATABASE_URL', 'SENTINEL_REDIS_URL', 'SENTINEL_TEST_URL', 'SENTINEL_TEST_REDIS_URL',
     'OTEL_EXPORTER_OTLP_ENDPOINT', 'SENTINEL_COLLECTOR_METRICS_URL', 'SENTINEL_TEST_OTLP_URL',
-    'SENTINEL_PROMETHEUS_URL', 'SENTINEL_GRAFANA_URL'
+    'SENTINEL_PROMETHEUS_URL', 'SENTINEL_GRAFANA_URL', 'SENTINEL_KAFKA_SERVERS', 'SENTINEL_TEST_KAFKA'
 $before = @{}
 $names | ForEach-Object { $before[$_] = [Environment]::GetEnvironmentVariable($_) }
 try {
-    . ./start-infra.ps1 -Monitoring
+    . ./start-infra.ps1 -Monitoring -Streaming
     $found = docker compose exec -T postgres psql -U sentinel -d sentinel -tAc "SELECT 1 FROM pg_database WHERE datname='sentinel_test'"
     if ($LASTEXITCODE) { throw 'PostgreSQL is not reachable' }
     if ($found -ne '1') {
@@ -17,6 +17,9 @@ try {
     $env:SENTINEL_TEST_URL = $env:SENTINEL_DATABASE_URL -replace '/sentinel$', '/sentinel_test'
     $env:SENTINEL_TEST_REDIS_URL = $env:SENTINEL_REDIS_URL -replace '/0$', '/1'
     $env:SENTINEL_TEST_OTLP_URL = $env:OTEL_EXPORTER_OTLP_ENDPOINT
+    $env:SENTINEL_TEST_KAFKA = $env:SENTINEL_KAFKA_SERVERS
+    # Only the stream tests use Kafka; they set their own topics.
+    $env:SENTINEL_KAFKA_SERVERS = $null
     python -m pytest -q @args
     $code = $LASTEXITCODE
 } finally {

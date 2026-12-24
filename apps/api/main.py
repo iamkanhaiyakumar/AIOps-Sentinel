@@ -11,20 +11,20 @@ from opentelemetry import trace
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.trace import TracerProvider
 from pydantic import (
-    AwareDatetime,
     BaseModel,
     ConfigDict,
     Field,
     SecretStr,
     StrictBool,
-    field_validator,
 )
 from redis.exceptions import RedisError
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from services.demo_client import DemoClient, DemoUnavailable, parse_urls
 from services.locks import ProcessLocks, RedisLocks
+from services.log_events import Level, LogEntry, Service, TraceId
 from services.log_store import PAGE, LogStore
+from services.log_stream import TOPIC, LogPublisher, StreamUnavailable
 from services.logs import configure_logging, log_requests, logger
 from services.monitor import SERVICES, Monitor
 from services.telemetry import (
@@ -35,15 +35,14 @@ from services.telemetry import (
 )
 
 MAX_BODY = 1024 * 1024
-Service = Literal["Payments", "Authentication", "Users"]
-Level = Literal["debug", "info", "warning", "error", "critical"]
-TraceId = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
 
 
 class Settings(BaseModel):
     database: Path = Path("sentinel.db")
     database_url: SecretStr | None = None
     redis_url: SecretStr | None = None
+    kafka_servers: str | None = None
+    kafka_topic: str = TOPIC
     threshold: int = Field(default=500, ge=150, le=1500)
     secure_cookie: bool = False
     demo_urls: dict[str, str] | None = None
@@ -69,31 +68,6 @@ class Simulation(BaseModel):
     fault: StrictBool
 
 
-class LogEntry(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    id: str = Field(pattern=r"^[0-9a-f]{32}$")
-    workspace: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,64}$")
-    service: Service
-    level: Level
-    message: str = Field(min_length=1, max_length=2000)
-    time: AwareDatetime
-    trace_id: TraceId | None = None
-    attributes: dict[
-        Annotated[str, Field(max_length=64)],
-        bool
-        | int
-        | Annotated[float, Field(allow_inf_nan=False)]
-        | Annotated[str, Field(max_length=500)]
-        | None,
-    ] = Field(default={}, max_length=20)
-
-    @field_validator("message")
-    @classmethod
-    def printable(cls, value: str) -> str:
-        # PostgreSQL text cannot hold NUL.
-        return value.replace("\x00", "\ufffd")
-
-
 class LogBatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     entries: list[LogEntry] = Field(min_length=1, max_length=100)
@@ -110,6 +84,11 @@ def create_app(
     logs = LogStore(store.engine)
     api.state.store = store
     api.state.logs = logs
+    stream = (
+        LogPublisher(settings.kafka_servers, settings.kafka_topic)
+        if settings.kafka_servers
+        else None
+    )
     redis = settings.redis_url
     locks = RedisLocks(redis.get_secret_value()) if redis else ProcessLocks()
     api.state.locks = locks
@@ -147,6 +126,11 @@ def create_app(
     async def coordination_down(request, exc):
         logger.error("redis unavailable", extra={"fields": {"error": type(exc).__name__}})
         return JSONResponse({"detail": "Coordination unavailable"}, status_code=503)
+
+    @api.exception_handler(StreamUnavailable)
+    async def stream_down(request, exc):
+        logger.error("kafka unavailable", extra={"fields": {"stage": str(exc)}})
+        return JSONResponse({"detail": "Log stream unavailable"}, status_code=503)
 
     @api.exception_handler(DemoUnavailable)
     async def demo_down(request, exc):
@@ -261,22 +245,9 @@ def create_app(
     # Outside /api, so the dashboard proxy never forwards it.
     @api.post("/ingest/logs", status_code=202, dependencies=[Depends(shipper)])
     def ingest(body: LogBatch):
-        added = logs.add(
-            [
-                {
-                    "id": entry.id,
-                    "tenant": entry.workspace,
-                    "service": entry.service,
-                    "level": entry.level,
-                    "message": entry.message,
-                    "trace": entry.trace_id,
-                    "attributes": entry.attributes,
-                    "at": round(entry.time.timestamp() * 1000),
-                }
-                for entry in body.entries
-            ]
-        )
-        return {"stored": added}
+        if stream:
+            return {"queued": stream.publish(body.entries)}
+        return {"stored": logs.add([entry.row() for entry in body.entries])}
 
     @api.get("/api/logs")
     def search_logs(
@@ -287,8 +258,15 @@ def create_app(
         trace_id: Annotated[TraceId | None, Query()] = None,
         before: Annotated[int | None, Query(ge=1, le=2**31 - 1)] = None,
         limit: Annotated[int, Query(ge=1, le=PAGE)] = PAGE,
+        pattern: Annotated[int | None, Query(ge=1, le=2**31 - 1)] = None,
     ):
-        return logs.search(user["tenant"], service, level, contains, trace_id, before, limit)
+        return logs.search(
+            user["tenant"], service, level, contains, trace_id, before, limit, pattern
+        )
+
+    @api.get("/api/log-patterns")
+    def log_patterns(user=Depends(current), limit: Annotated[int, Query(ge=1, le=PAGE)] = PAGE):
+        return {"patterns": logs.top_patterns(user["tenant"], limit)}
 
     log_requests(api)
     observe_app(api, tracing, metrics)
@@ -305,6 +283,8 @@ def factory():
                 "database": os.getenv("SENTINEL_DB", "sentinel.db"),
                 "database_url": os.getenv("SENTINEL_DATABASE_URL") or None,
                 "redis_url": os.getenv("SENTINEL_REDIS_URL") or None,
+                "kafka_servers": os.getenv("SENTINEL_KAFKA_SERVERS") or None,
+                "kafka_topic": os.getenv("SENTINEL_KAFKA_TOPIC") or TOPIC,
                 "secure_cookie": os.getenv("SENTINEL_SECURE_COOKIE", "false"),
                 "demo_urls": parse_urls(demo_urls) if demo_urls else None,
                 "ingest_token": os.getenv("SENTINEL_INGEST_TOKEN") or None,

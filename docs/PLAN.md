@@ -14,7 +14,7 @@ docker-compose.yml runs PostgreSQL 16 and Redis 7 on loopback with memory limits
 
 With SENTINEL_REDIS_URL, services/locks.py keeps the simulation lock in Redis, so several API processes can share a workspace. A lock expires after 30 seconds in case its holder dies; a change takes at most two 5 second demo calls. If Redis is down, simulation changes and /health/ready return 503, while sign-in and reads keep working. Redis holds no lasting data, so it writes nothing to disk. Sessions stay in PostgreSQL.
 
-Table creation runs under a PostgreSQL advisory lock, because two processes starting on an empty database could otherwise collide. Connections time out after 3 seconds, so an unavailable database gives 503 instead of a hanging request.
+Table creation runs under a PostgreSQL advisory lock, because two processes starting on an empty database could otherwise collide. Connections time out after 10 seconds, so an unavailable database gives 503 instead of a hanging request.
 
 ## Tracing
 services/telemetry.py builds one tracer provider per process and passes it in explicitly, so tests stay isolated. FastAPI and HTTPX instrumentation carry the W3C traceparent header from the API to the demo services. A simulation.change span records the service, fault and latency. Usernames, workspace ids, cookies and request bodies are not recorded; member URLs contain an opaque account id. Health checks are excluded. Local trace files use a synchronous exporter and are for development only; OTLP export is batched.
@@ -44,6 +44,24 @@ GET /api/logs returns the signed-in workspace's logs, newest first, with service
 The blueprint keeps raw logs out of PostgreSQL. Until OpenSearch is connected, LogStore keeps only the latest 5000 entries per workspace in the main database. OpenSearch should replace that class without changing the routes.
 
 Demo logs describe symptoms and never name the injected fault, so models cannot learn the answer from them. API logs carry no workspace and are not ingested.
+
+## Log parsing
+services/log_parser.py groups messages into patterns when they are stored, on the direct and the Kafka path. It follows the idea of the Drain algorithm: numbers, addresses, ids, times and quoted text are masked, then messages from the same service and level with the same number of words share a pattern when at least 70% of the words agree. Words that differ become `<*>`. Short messages must match exactly, so "job started" and "job failed" stay apart.
+
+Patterns live in log_patterns per workspace and never mix between workspaces. A lock per workspace keeps parallel writers from adding the same pattern twice. Each workspace keeps the 500 patterns seen most recently. A count covers every log stored, including logs that retention has since removed; replaying removed logs counts them again. Logs stored before this feature have no pattern.
+
+GET /api/log-patterns lists the most frequent patterns, and GET /api/logs accepts a pattern id. All roles can read both.
+
+The parser is hand-written rather than a library, because it has to keep its state in the database for several processes. Its accuracy on public log datasets has not been measured; that comes with the datasets in task 15.
+
+## Log streaming
+With SENTINEL_KAFKA_SERVERS set, POST /ingest/logs checks each batch and publishes it to the Kafka topic sentinel.logs instead of writing to storage. It answers only after Kafka confirms every entry; otherwise it returns 503 and the sender retries. The workspace is the message key, so each workspace's logs stay in order.
+
+services/log_worker.py is a separate process that stores the logs. It commits its position after storage, so a crash or database outage repeats messages instead of losing them, and entry ids remove the repeats. Messages are checked again with the same LogEntry model, because other producers may write to the topic. Invalid ones go unchanged to sentinel.logs.invalid with a reason that contains no values.
+
+`--replay-since` stores everything Kafka still holds from a given time and leaves the worker's position alone. It covers all workspaces. Kafka keeps logs for 24 hours or 64 MB per partition, and invalid messages for 7 days.
+
+Kafka is optional. Without it, ingestion writes straight to storage as before. The single local broker has no replicas or authentication and must stay on loopback. If the worker is stopped, logs wait in Kafka and are missing from the dashboard; nothing alerts on that yet.
 
 ## Build progress page
 apps/web/app/progress reads TASKS.md, Git, trace files and health endpoints on the server. It needs no sign-in because it runs only under next dev on loopback; both the page and its data route return 404 in production. Simulation changes there cover all local workspaces but carry no workspace id.

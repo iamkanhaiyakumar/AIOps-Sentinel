@@ -27,7 +27,7 @@ class Monitor:
         self.engine = create_engine(
             target,
             # Without a limit, requests hang instead of failing while PostgreSQL is down.
-            connect_args={"connect_timeout": 3} if postgres else {},
+            connect_args={"connect_timeout": 10} if postgres else {},
             pool_pre_ping=True,
             hide_parameters=True,
         )
