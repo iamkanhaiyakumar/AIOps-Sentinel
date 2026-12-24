@@ -145,8 +145,11 @@ def stack(settings, tmp_path):
             deleted.exception(30)
 
 
-def changes(stack, count):
-    """The trace of each simulation change, oldest first, once all have arrived in full."""
+def changes(stack, count, answered):
+    """The trace of each simulation change, oldest first, once all have arrived in full.
+
+    Both processes send their spans on their own, so each part can arrive first.
+    """
 
     def complete():
         spans = stack.telemetry("traces")
@@ -155,7 +158,9 @@ def changes(stack, count):
         traces = [[s for s in spans if s["traceId"] == step["traceId"]] for step in steps]
         # The root span ends last.
         rooted = [t for t in traces if any(not s.get("parentSpanId") for s in t)]
-        return traces if len(steps) == len(rooted) == count else None
+        worked = [t for t in traces if any(s["name"] == "GET /work" and s["kind"] == 2 for s in t)]
+        complete = len(steps) == len(rooted) == count and len(worked) == answered
+        return traces if complete else None
 
     return eventually(complete, "Traces")
 
@@ -189,7 +194,7 @@ def test_faults_can_be_followed_through_every_signal(stack):
         kinds.append(False)
 
         # Traces: each change is one tree that crosses both processes.
-        traces = changes(stack, len(kinds))
+        traces = changes(stack, len(kinds), len(kinds))
 
         def all_logs():
             found = stack.telemetry("logs")
@@ -223,6 +228,14 @@ def test_faults_can_be_followed_through_every_signal(stack):
             )
             assert [log["message"] for log in shown] == [done["body"]["stringValue"]]
 
+        # Live alerts: one for each fault, with its cause, raised by the worker and closed again.
+        alerts = owner.get("/api/alerts").json()["alerts"][::-1]
+        assert [alert["cause"] for alert in alerts] == list(FAULTS)
+        assert all(alert["resolved"] for alert in alerts)
+        waits = [alert["raised"] - alert["first_at"] for alert in alerts]
+        print("milliseconds from log to alert:", waits)
+        assert max(waits) < 10_000
+
         # Metrics: every request is counted once, and two API processes stay apart.
         count = "http_server_duration_milliseconds_count"
         instances = {
@@ -254,7 +267,7 @@ def test_faults_can_be_followed_through_every_signal(stack):
         # An unreachable service is visible from the API's side alone.
         stack.stop("demo")
         assert owner.put(SIM, json={"fault": True}).status_code == 502
-        failed = changes(stack, len(kinds) + 1)[-1]
+        failed = changes(stack, len(kinds) + 1, len(kinds))[-1]
         assert {s["resource"]["service.name"] for s in failed} == {"sentinel-api"}
         assert any(s.get("status", {}).get("code") == ERROR for s in failed)
         eventually(

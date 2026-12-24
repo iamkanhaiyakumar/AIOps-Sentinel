@@ -1,4 +1,5 @@
 import json
+from collections.abc import Callable
 
 from sqlalchemy import inspect, text
 from sqlalchemy.engine import Connection, Engine
@@ -15,8 +16,16 @@ PATTERN_LOCK = 7_215_002
 class LogStore:
     """Recent logs per workspace. Bounded, so telemetry cannot fill the main database."""
 
-    def __init__(self, engine: Engine, retained: int = RETAINED, patterns: int = PATTERNS):
+    def __init__(
+        self,
+        engine: Engine,
+        retained: int = RETAINED,
+        patterns: int = PATTERNS,
+        observe: Callable[[Connection, str, list[dict]], None] | None = None,
+    ):
+        """`observe` sees every new log of a workspace, inside the storing transaction."""
         self.engine = engine
+        self.observe = observe
         self.retained = retained
         self.patterns = patterns
         key = "SERIAL" if engine.dialect.name == "postgresql" else "INTEGER"
@@ -75,6 +84,8 @@ class LogStore:
                         fresh.append(entry)
                 if fresh:
                     self._parse(db, tenant, fresh)
+                    if self.observe:
+                        self.observe(db, tenant, fresh)
                     added += len(fresh)
                 db.execute(
                     text("""DELETE FROM logs WHERE tenant=:t AND seq<=(
@@ -139,6 +150,27 @@ class LogStore:
                 ORDER BY last_at DESC, id DESC LIMIT :keep)"""),
             dict(t=tenant, keep=self.patterns),
         )
+
+    def between(self, tenant: str, service: str, start: int, end: int) -> list[dict]:
+        """The newest logs of a service in a period, given in milliseconds."""
+        with self.engine.connect() as db:
+            rows = db.execute(
+                text("""SELECT seq,level,message,trace,attributes,at FROM logs
+                    WHERE tenant=:t AND service=:s AND at>:start AND at<=:end
+                    ORDER BY at DESC, seq DESC LIMIT 1000"""),
+                dict(t=tenant, s=service, start=start, end=end),
+            ).mappings()
+            return [dict(row) | {"attributes": json.loads(row["attributes"])} for row in rows]
+
+    def recent(self, tenant: str, since: int, limit: int) -> list[dict]:
+        """The newest logs of a workspace since a time in milliseconds."""
+        with self.engine.connect() as db:
+            rows = db.execute(
+                text("""SELECT service,level,message,attributes FROM logs
+                    WHERE tenant=:t AND at>=:since ORDER BY seq DESC LIMIT :limit"""),
+                dict(t=tenant, since=since, limit=limit),
+            ).mappings()
+            return [dict(row) | {"attributes": json.loads(row["attributes"])} for row in rows]
 
     def top_patterns(self, tenant: str, limit: int = PAGE) -> list[dict]:
         """Return the most frequent patterns of a workspace."""

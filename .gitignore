@@ -17,3 +17,4 @@ traces/
 .local-ingest.token
 .tools/
 .local-mlflow/
+.local-qdrant/

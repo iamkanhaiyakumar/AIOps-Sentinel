@@ -1,3 +1,19 @@
+# 24 Dec 2026 - Knowledge base milestone
+30/56 verified. Tasks 28, 29 and 30 complete.
+28: Model versions are published with a manifest, selected and rolled back; a changed or damaged version is refused. The dashboard compares recent logs with the training data. In 2000 draws per service the speed check warned in at most 0.3% of the cases without a change, and in at least 95% when work was 25% slower. It misses changes in rare events (ai/DRIFT.md).
+29: Workspaces can add Markdown, text and PDF documents. They are cut into passages that keep their headings and page. Eight runbooks come with the project.
+30: Passages are embedded and searched by meaning in Qdrant. On 32 questions written for this project, the right runbook was first in 91% and among the first three in all cases; keyword search reached 78% and 91%. Runbooks and questions have the same author, so real use will be harder.
+Tests cover isolation, roles, invalid files, a Qdrant outage, a lost index, restarts and a change of the model. The test suite without containers gave 247 passed and 29 skipped. With PostgreSQL, Redis, Kafka, Qdrant, Prometheus and Grafana, 230 integration tests passed, and the end-to-end test passed with all six alerts raised 1.2 to 1.9 seconds after their log. The 6 registry tests pass in the MLflow environment.
+The end-to-end test had failed once because it did not wait for the spans of both processes. The test was corrected; the application was not at fault.
+
+# 24 Dec 2026 - Inference API and live alerts milestone
+27/56 verified. Tasks 26 and 27 complete.
+26: The API judges a log and explains an incident from its workspace's own logs, with the log that shows it. Rules decide. The incident-cause Random Forest runs next to them for observation, from a JSON file that gave the same answers as the original on 860 inputs. One judgement with the model took 0.35 ms (median, on the development laptop).
+27: New logs are judged while they are stored, directly or through Kafka. Each problem gives one alert with its likely cause, which closes when the service recovers. Administrators and operators can acknowledge or close alerts on the dashboard.
+Measured once with separate processes, Kafka and PostgreSQL: all six simulated faults raised an alert with the right cause, 0.9 to 1.7 seconds after their log. In the browser, without Kafka, alerts appeared 3 to 6 seconds after the fault. These are simulated faults, so nothing is known yet about the accuracy on real incidents.
+The end-to-end test found a defect that is now fixed: two problems in one batch with a recovery between them became one alert.
+The test suite without containers gave 187 passed and 29 skipped; with PostgreSQL, Redis and Kafka the integration tests gave 154 passed and 12 skipped, and the end-to-end test passed. A browser flow covered alerts, roles and a phone-sized screen.
+
 # 24 Dec 2026 - LSTM and model comparison milestone
 25/56 verified. Tasks 24 and 25 complete.
 24: One LSTM learns the usual order of events in HDFS, another predicts alerts in BGL from the last hours. Test F1 on HDFS is 0.78, about the same as a plain list of known sequences (0.79) and below the autoencoder on event counts (0.996). For alerts in the next hour the PR-AUC is 0.19, like XGBoost and logistic regression.

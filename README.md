@@ -51,6 +51,12 @@ The API and demo services write one JSON object per line to stderr, with method,
 
 Similar messages are grouped under **Log patterns**. Select a pattern to see only its logs.
 
+### Live alerts
+The dashboard shows an alert under **Live alerts** when a service logs a failure or slow work (500 ms or more, see `LATENCY_MS`). Each one names the likely cause and closes when the service works normally again. Rules decide. A model can add its opinion for comparison; ai/DRIFT.md explains how to publish, select and roll back its versions, and how the dashboard notices that the logs no longer look like the training data.
+
+### Knowledge base
+Add Markdown, text or PDF files on the dashboard, or start with the runbooks of this project, and search them by meaning. Search needs a model file once: `python -m ai.embedder` makes it from the sentence model all-MiniLM-L6-v2, which must already be in your Hugging Face folder. Then restart the API.
+
 ### Log streaming with Kafka
 Run each in its own terminal, with Docker Desktop open:
 
@@ -76,7 +82,7 @@ Logs then go through Kafka before they reach the dashboard. To store older logs 
 ### Build progress page
 With `npm run dev`, open `/progress` to see current work, running services, recent simulation changes, uncommitted files, commits and the roadmap. It refreshes every 3 seconds and does not exist in production builds. "Working on now" reads the optional, Git-ignored `.local-status.json`: `{"title": "...", "updated": "<ISO time>", "steps": [{"text": "...", "state": "done|active|pending"}]}`.
 
-### Docker: PostgreSQL, Redis and OpenTelemetry Collector
+### Docker: PostgreSQL, Redis, Qdrant and OpenTelemetry Collector
 Optional. With Docker Desktop running:
 
 ```powershell

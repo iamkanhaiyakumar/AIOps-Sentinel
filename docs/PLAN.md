@@ -49,7 +49,7 @@ tests/integration/test_end_to_end.py checks the whole path with two API processe
 ## Prometheus and Grafana
 Both run only with `start-infra.ps1 -Monitoring`, because Grafana alone uses about 300 MB. Prometheus reads the Collector every 10 seconds and keeps up to 7 days or 512 MB. Grafana shows one dashboard from infrastructure/grafana. It is read-only without sign-in, has no admin account and must stay on loopback. These metrics cover whole services, not workspaces, so they are for operators of the platform and are not part of the tenant dashboard.
 
-infrastructure/prometheus/alerts.yml covers high latency (p95 above 500 ms), server errors above 5% and a missing Collector. Alerts are visible in Prometheus and Grafana but notify nobody and do not open incidents; live alerts are task 27. Rates need steady traffic: a single simulation change is too little to raise a latency alert. If one service stops while others run, no alert fires.
+infrastructure/prometheus/alerts.yml covers high latency (p95 above 500 ms), server errors above 5% and a missing Collector. Alerts are visible in Prometheus and Grafana but notify nobody and do not open incidents; live alerts come from the logs, see Live alerts. Rates need steady traffic: a single simulation change is too little to raise a latency alert. If one service stops while others run, no alert fires.
 
 ## Logging
 services/logs.py formats process logs as JSON and replaces the Uvicorn access log, which would include raw paths. Requests are logged by route template. Storage errors log the exception type only, because driver messages can contain connection details. Unexpected errors include a traceback. Each line carries the active trace id, which task 9 can use to join logs with traces.
@@ -73,6 +73,41 @@ Patterns live in log_patterns per workspace and never mix between workspaces. A 
 GET /api/log-patterns lists the most frequent patterns, and GET /api/logs accepts a pattern id. All roles can read both.
 
 The parser is hand-written rather than a library, because it has to keep its state in the database for several processes. Its measured accuracy on five public datasets is in ai/README.md; it is weakest on OpenStack.
+
+## Inference
+services/inference.py judges a log: is it a problem, and what is the likely cause? Rules decide, because no trained model was approved (ai/MODELS.md). A log at level error or critical is a problem, and so is work that takes LATENCY_MS or longer. The cause comes from the hand-written rule in ai/classify.py, which now calls this code, so the evaluated rule and the running one cannot drift apart. Without all four measurements slow work gets no cause.
+
+A model can run beside the rules for observation. Its answer is stored and shown apart from the decision and never changes it. Below 60% of the votes it answers "unknown". ai/export.py writes the incident-cause Random Forest as JSON and compares it with the original on known and unseen inputs. The application then needs no scikit-learn, and no pickle, which could run code when loaded. A missing or damaged model is logged and the rules go on alone. The observed model learned from the same simulator, so its agreement says nothing about real incidents.
+
+Routes, for all roles: GET /api/inference lists the methods in use, POST /api/inference judges one log without storing it, and GET /api/incidents/{id}/analysis explains an incident from the logs of its workspace, with the log used as evidence. A healthy log separates one problem from the next. If retention has removed the logs, the answer is that no logs show the problem. The injected fault is never read or returned; only administrators see it, at GET /api/incident-causes.
+
+The BGL and HDFS detectors are not connected. They know the messages of those systems, not ours. The next-hour forecast is not offered, because it scored 0.19.
+
+## Model versions and drift
+services/releases.py keeps every published model with its manifest and remembers which one is selected. SENTINEL_MODELS names the folder; the start scripts set it once a version is selected. The name of a version is the checksum of its content. Selecting and rolling back is done on the command line (`python -m ai.release`), because one model serves all workspaces and an administrator of one workspace must not change it for the others. Processes read the selection when they start, so all logs of a process are judged by one version.
+
+services/drift.py compares recent logs with the training data stored in the manifest. GET /api/models lists the versions and GET /api/models/drift answers for the signed-in workspace; all roles can read both. The report is calculated on request and not stored. ai/DRIFT.md has the checks, their measured reliability and their limits.
+
+## Live alerts
+services/alerts.py judges every new log inside the transaction that stores it, in the API or in the Kafka worker. A log and its alert are saved together or not at all, and a repeated log is not judged twice. Judging inside the transaction makes storage slightly slower but needs no second consumer.
+
+A service has at most one open alert for each symptom (failures or slow work) in a workspace; further logs raise its count. A later healthy log closes it. Healthy means measured work at level info or debug under the limit; other logs prove nothing, so an alert can stay open if a service goes silent. A batch is judged in the order of its times, so two problems with a recovery between them give two alerts. If logs of different batches arrive out of order, a late problem still closes when its recovery is already stored, but two problems whose recovery arrives after both stay one alert. Logs older than 15 minutes, for example from a Kafka replay, and logs more than a minute in the future raise nothing.
+
+GET /api/alerts is open to all roles. Administrators and operators can acknowledge an alert or close it by hand; the next problem then opens a new one. Each workspace keeps its latest 500 alerts and every open one. Alerts are separate from incidents, which come from the simulation's own measurement. Alerts notify nobody outside the dashboard yet, and a silent service or a stopped worker raises none.
+
+## Documents
+Each workspace has its own documents: Markdown, UTF-8 text or PDF, up to 1 MB, 500,000 characters and 200 pages, and at most 200 documents. services/document_text.py reads a file and cuts it into passages of up to 900 characters at headings, paragraphs or sentences. A passage keeps its headings and, for a PDF, its page, so that answers can name their source. PDF files are only read for text; scanned pages without text are refused, and so are files with a password.
+
+The file name is the title. Uploading the same title replaces the document and raises its version; the same content changes nothing. The original file and older versions are not kept. All roles can read and search, administrators and operators can add, and only administrators can delete. knowledge/runbooks holds eight runbooks for the sandbox, which a workspace can add with one button.
+
+## Search by meaning
+services/embeddings.py turns every passage into a vector and Qdrant finds the nearest ones. The database stays the original and Qdrant is a copy that can be rebuilt. It stores vectors, ids and the workspace id, but no text. Every search is limited to the workspace inside Qdrant, and every hit is read from the database again with the workspace id. A deleted document is therefore gone at once, even if Qdrant is down.
+
+A background thread in the API brings the index up to date after each change and every 30 seconds. An outage of Qdrant only delays this; uploads still work, and search answers 503. A lost collection is built again. Each version of the embedding model has its own collection, because vectors of different models cannot be compared; old collections are not deleted.
+
+With `start-infra.ps1`, Qdrant runs in a container with a random key from .env, on loopback only and without usage reports. Otherwise the API uses Qdrant's local mode in the folder .local-qdrant. That folder serves one process and is meant for development. Without the model file, documents can be read but not searched. ai/RETRIEVAL.md has the measured quality.
+
+Questions are sent in the request body, because they can be private and addresses end up in logs.
 
 ## Log streaming
 With SENTINEL_KAFKA_SERVERS set, POST /ingest/logs checks each batch and publishes it to the Kafka topic sentinel.logs instead of writing to storage. It answers only after Kafka confirms every entry; otherwise it returns 503 and the sender retries. The workspace is the message key, so each workspace's logs stay in order.

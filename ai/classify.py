@@ -24,6 +24,7 @@ from ai.anomaly import MODELS
 from ai.datasets import REPORTS, member
 from ai.features import PROCESSED
 from ai.incidents import FILE
+from services.inference import cause_of
 from services.log_parser import tokenize
 
 MEASUREMENTS = ["duration_ms", "cpu_ms", "database_ms", "memory_mb"]
@@ -76,13 +77,7 @@ def incident_table(incidents: Iterable[dict]) -> pd.DataFrame:
 
 def by_hand(row: pd.Series) -> str:
     """What an engineer would write after reading the documentation of the logs."""
-    if row["failed"]:
-        return "connection" if "connection" in row["text"] else "error"
-    if row["memory_mb"] > 0:
-        return "memory"
-    if row["database_ms"] > row["duration_ms"] / 2:
-        return "database"
-    return "cpu" if row["cpu_ms"] > row["duration_ms"] / 10 else "latency"
+    return cause_of(bool(row["failed"]), row["text"], row)
 
 
 def quality(actual, predicted) -> dict:

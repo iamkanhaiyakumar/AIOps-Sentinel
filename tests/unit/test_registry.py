@@ -50,6 +50,20 @@ def test_registered_model_gives_the_same_scores(client, task):
     assert kept["features"] == ["a", "b"]
 
 
+def test_drift_report_is_recorded_once(client):
+    changed = {"training, another half": 0, "test": 4}
+    report = {
+        "services": {"Users": {"20 logs": {"1.0": 0.0, "1.5": 1.0}}},
+        "bgl": {"changed": changed},
+        "hdfs": {"changed": changed},
+    }
+    assert registry.record_drift(client, report)
+    assert not registry.record_drift(client, report)
+    (run,) = client.search_runs([client.get_experiment_by_name("drift").experiment_id])
+    assert run.data.metrics["bgl_changed_test"] == 4
+    assert run.data.metrics["Users_20_logs_x1.5_warned"] == 1
+
+
 def test_repeating_adds_nothing_and_a_new_model_adds_a_version(client, task):
     models = {"Forest": saved()}
     first = registry.register(client, task, judged(), models)

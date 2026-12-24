@@ -1,0 +1,59 @@
+{
+  "embedder": "minilm-30cb9aac45bc",
+  "questions": 32,
+  "passages": 48,
+  "passages_cut_by_the_model": 0,
+  "meaning": {
+    "recall_at_1": 0.906,
+    "recall_at_3": 1.0,
+    "recall_at_5": 1.0
+  },
+  "keywords": {
+    "recall_at_1": 0.781,
+    "recall_at_3": 0.906,
+    "recall_at_5": 0.906
+  },
+  "question_ms_median": 4.2,
+  "not_first": [
+    {
+      "question": "Where did the time go if the service was only waiting?",
+      "meaning": 2,
+      "keywords": 2
+    },
+    {
+      "question": "Load went up right after we shipped a new release",
+      "meaning": 1,
+      "keywords": 7
+    },
+    {
+      "question": "RAM keeps growing all day",
+      "meaning": 1,
+      "keywords": 43
+    },
+    {
+      "question": "Queries take ages",
+      "meaning": 2,
+      "keywords": 1
+    },
+    {
+      "question": "May I delete old rows to speed things up?",
+      "meaning": 1,
+      "keywords": 2
+    },
+    {
+      "question": "Only some inputs crash the service",
+      "meaning": 2,
+      "keywords": 6
+    },
+    {
+      "question": "New logs do not show up on the dashboard",
+      "meaning": 1,
+      "keywords": 3
+    },
+    {
+      "question": "How do I load yesterday's logs again?",
+      "meaning": 1,
+      "keywords": 2
+    }
+  ]
+}

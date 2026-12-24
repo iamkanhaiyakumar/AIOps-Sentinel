@@ -36,14 +36,14 @@
 - [x] 23. Autoencoder
 - [x] 24. LSTM
 - [x] 25. Compare models
-- [ ] 26. Inference API
-- [ ] 27. Live anomaly alerts
-- [ ] 28. Versioning and drift
+- [x] 26. Inference API
+- [x] 27. Live anomaly alerts
+- [x] 28. Versioning and drift
 
 ## 28 Dec — GenAI
 
-- [ ] 29. Document ingestion
-- [ ] 30. Qdrant embeddings
+- [x] 29. Document ingestion
+- [x] 30. Qdrant embeddings
 - [ ] 31. Hybrid RAG
 - [ ] 32. Investigation and knowledge agents
 - [ ] 33. Root cause and supervisor

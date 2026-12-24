@@ -2,7 +2,10 @@
 import {useState,useEffect,useRef} from 'react'
 
 import {Access,User} from './access'
+import {Alerts} from './alerts'
+import {Knowledge} from './knowledge'
 import {Logs} from './logs'
+import {Model} from './model'
 
 type Service={name:string,latency:number,fault:boolean}
 type Overview={threshold:number,source:'measured'|'simulated',services:Service[],incidents:{
@@ -72,6 +75,7 @@ function Dashboard({user}:{user:User}){
      </>}
     </section>)}
    </div>
+   <Alerts manage={user.role!=='viewer'}/>
    <h2 className="text-xl font-semibold mt-10 mb-4">Incidents <small aria-live="polite"> · {count} open</small></h2>
    <section>
    {!data.incidents.length&&<p>No incidents yet. Simulate a fault above to open one.</p>}
@@ -81,6 +85,8 @@ function Dashboard({user}:{user:User}){
     <span className={'ml-auto '+(i.resolved?'':'warn')}>{i.resolved?'Resolved':'Open'}</span>
    </article>)}
    </section>
+   <Knowledge role={user.role}/>
+   <Model/>
    <Logs/>
   </>}
  </main>

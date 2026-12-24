@@ -38,3 +38,4 @@ Every method is fast enough for live use. Speed does not decide the choice.
 - **More complex models did not do better.** The LSTM is the most complex one and wins nowhere. The Isolation Forest is the slowest and among the weakest.
 - HDFS and BGL are not our services. These models know their events only, so the application needs models trained on its own logs. The method and the approval rule can be reused.
 - The test period has now been used for several models. New ideas should be judged on validation, and at the end on new data.
+- Task 26 follows this table: rules decide in the application, with the incident-cause forest next to them for observation. See Inference in docs/PLAN.md.

@@ -1,10 +1,22 @@
 import hmac
 import os
+import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi import (
+    Depends,
+    FastAPI,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+)
+from fastapi import Path as PathParam
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from opentelemetry import trace
@@ -19,14 +31,22 @@ from pydantic import (
 from redis.exceptions import RedisError
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
+from services import drift
+from services.alerts import AlertStore
 from services.demo_client import DemoClient, DemoUnavailable, Measurement, parse_urls
+from services.document_text import DocumentError
+from services.documents import DocumentStore, TooManyDocuments
+from services.embeddings import Embedder
 from services.faults import FAILING_FAULTS, SLOW_FAULTS, FaultChange
+from services.inference import Analyst, Verdict
+from services.knowledge import Knowledge, KnowledgeIndex, SearchUnavailable, connect
 from services.locks import ProcessLocks, RedisLocks
-from services.log_events import Level, LogEntry, Service, TraceId
+from services.log_events import Attributes, Level, LogEntry, Service, TraceId
 from services.log_store import PAGE, LogStore
 from services.log_stream import TOPIC, LogPublisher, StreamUnavailable
 from services.logs import configure_logging, log_requests, logger
 from services.monitor import SERVICES, Monitor
+from services.releases import Releases, load_active
 from services.telemetry import (
     export_logs_from_env,
     metrics_from_env,
@@ -47,6 +67,13 @@ class Settings(BaseModel):
     secure_cookie: bool = False
     demo_urls: dict[str, str] | None = None
     ingest_token: SecretStr | None = Field(default=None, min_length=32)
+    models: Path | None = None
+    embedder: Path | None = None
+    # A server, or a folder for a single local process.
+    qdrant_url: str | None = None
+    qdrant_key: SecretStr | None = None
+    qdrant_path: Path | None = None
+    qdrant_name: str = "knowledge"
 
 
 class Credentials(BaseModel):
@@ -69,15 +96,90 @@ class LogBatch(BaseModel):
     entries: list[LogEntry] = Field(min_length=1, max_length=100)
 
 
+class LogSample(BaseModel):
+    """One log to judge. It is not stored."""
+
+    model_config = ConfigDict(extra="forbid")
+    level: Level
+    message: str = Field(min_length=1, max_length=2000)
+    attributes: Attributes = {}
+
+
+class Question(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    question: str = Field(min_length=3, max_length=500, pattern=r"^[^\x00]*$")
+    limit: int = Field(default=5, ge=1, le=10)
+
+
+# Drift is judged on the latest logs of one day.
+DRIFT_HOURS = 24
+DRIFT_LOGS = 1000
+
+RowId = Annotated[int, PathParam(ge=1, le=2**31 - 1)]
+
+
+def answer(verdict: Verdict, analyst: Analyst) -> dict:
+    """What the rules decided, and apart from it what the observed model would have said."""
+    active, *observed = analyst.methods()
+    return {
+        "anomaly": verdict.symptom is not None,
+        "symptom": verdict.symptom,
+        "cause": verdict.cause,
+        "reason": verdict.reason,
+        "method": active["version"],
+        "observation": {
+            "cause": verdict.observed_cause,
+            "confidence": verdict.observed_confidence,
+            "method": observed[0]["version"],
+        }
+        if observed and verdict.observed_cause
+        else None,
+    }
+
+
+def knowledge_index(settings: Settings) -> KnowledgeIndex | None:
+    """Search is optional: without it, documents are stored but can only be read."""
+    if not settings.embedder or not (settings.qdrant_url or settings.qdrant_path):
+        return None
+    key = settings.qdrant_key
+    try:
+        embedder = Embedder(settings.embedder)
+        client = connect(
+            settings.qdrant_url, key.get_secret_value() if key else None, settings.qdrant_path
+        )
+    except Exception as exc:
+        # Such as a missing model file, or a folder that another process uses.
+        logger.warning(
+            "knowledge search unavailable", extra={"fields": {"error": type(exc).__name__}}
+        )
+        return None
+    return KnowledgeIndex(client, embedder, settings.qdrant_name)
+
+
 def create_app(
     settings: Settings,
     tracing: TracerProvider | None = None,
     metrics: MeterProvider | None = None,
 ) -> FastAPI:
-    api = FastAPI(title="AIOps Sentinel", version="0.2.0")
+    @asynccontextmanager
+    async def running(app: FastAPI):
+        knowledge.start()
+        yield
+        knowledge.stop()
+
+    api = FastAPI(title="AIOps Sentinel", version="0.2.0", lifespan=running)
     url = settings.database_url
     store = Monitor(settings.database, settings.threshold, url.get_secret_value() if url else None)
-    logs = LogStore(store.engine)
+    release, problem = load_active(settings.models)
+    if problem:
+        logger.warning("cause model unavailable", extra={"fields": {"error": problem}})
+    analyst = Analyst(settings.threshold, release.model if release else None)
+    alerts = AlertStore(store.engine, analyst)
+    api.state.alerts = alerts
+    logs = LogStore(store.engine, observe=alerts.observe)
+    documents = DocumentStore(store.engine)
+    knowledge = Knowledge(documents, knowledge_index(settings))
+    api.state.knowledge = knowledge
     api.state.store = store
     api.state.logs = logs
     stream = (
@@ -126,6 +228,11 @@ def create_app(
         logger.error("kafka unavailable", extra={"fields": {"stage": str(exc)}})
         return JSONResponse({"detail": "Log stream unavailable"}, status_code=503)
 
+    @api.exception_handler(SearchUnavailable)
+    async def search_down(request, exc):
+        logger.error("knowledge search failed", extra={"fields": {"error": str(exc)}})
+        return JSONResponse({"detail": "Knowledge search unavailable"}, status_code=503)
+
     @api.exception_handler(DemoUnavailable)
     async def demo_down(request, exc):
         logger.warning("demo service unavailable", extra={"fields": {"demo_service": str(exc)}})
@@ -140,6 +247,11 @@ def create_app(
     def admin(user=Depends(current)):
         if user["role"] != "admin":
             raise HTTPException(403, "Admin required")
+        return user
+
+    def operator(user=Depends(current)):
+        if user["role"] not in ("admin", "operator"):
+            raise HTTPException(403, "Operator required")
         return user
 
     def add(body: Credentials, tenant: str, role: str):
@@ -214,9 +326,7 @@ def create_app(
         return {**store.snapshot(user["tenant"]), "source": "measured" if demo else "simulated"}
 
     @api.put("/api/simulation/{service}")
-    def simulate(service: str, body: FaultChange, user=Depends(current)):
-        if user["role"] not in ("admin", "operator"):
-            raise HTTPException(403, "Operator required")
+    def simulate(service: str, body: FaultChange, user=Depends(operator)):
         if service not in SERVICES:
             raise HTTPException(404, "Unknown service")
         tenant = user["tenant"]
@@ -246,6 +356,130 @@ def create_app(
     @api.get("/api/incident-causes")
     def incident_causes(user=Depends(admin), limit: Annotated[int, Query(ge=1, le=1000)] = PAGE):
         return {"incidents": store.labelled_incidents(user["tenant"], limit)}
+
+    @api.get("/api/inference")
+    def inference(user=Depends(current)):
+        return {"methods": analyst.methods()}
+
+    @api.post("/api/inference")
+    def judge(body: LogSample, user=Depends(current)):
+        return answer(analyst.judge(body.level, body.message, body.attributes), analyst)
+
+    @api.get("/api/models")
+    def model_versions(user=Depends(current)):
+        """The version in use and all others. Selecting one is left to the operator's console."""
+        rows, selected = [], None
+        if settings.models:
+            releases = Releases(settings.models)
+            try:
+                rows = releases.summaries()
+                selected = releases.selected()
+            except (OSError, ValueError) as exc:
+                logger.warning(
+                    "model selection unreadable", extra={"fields": {"error": type(exc).__name__}}
+                )
+        running = analyst.model.version if analyst.model else None
+        return {
+            "running": running,
+            "restart_needed": selected not in (None, running),
+            "role": "observation",
+            "versions": rows,
+        }
+
+    @api.get("/api/models/drift")
+    def model_drift(user=Depends(current)):
+        if not release:
+            return {"version": None, "hours": DRIFT_HOURS, "status": "unknown"} | {
+                "logs": 0,
+                "checks": [],
+            }
+        since = round((time.time() - DRIFT_HOURS * 3600) * 1000)
+        seen = logs.recent(user["tenant"], since, DRIFT_LOGS)
+        return {
+            "version": release.manifest.version,
+            "hours": DRIFT_HOURS,
+            **drift.check(release.manifest.reference, analyst, seen),
+        }
+
+    @api.get("/api/incidents/{number}/analysis")
+    def analysis(number: RowId, user=Depends(current)):
+        incident = store.incident(user["tenant"], number)
+        if not incident:
+            raise HTTPException(404, "Incident unavailable")
+        # The work that opened the incident was logged shortly before.
+        opened = incident["opened_ms"]
+        end = ((incident["resolved"] or int(time.time())) + 1) * 1000
+        seen = logs.between(user["tenant"], incident["service"], opened - 10_000, end)
+        found = analyst.explain(seen, opened)
+        verdict, evidence = found or (Verdict(reason="No logs show the problem"), None)
+        return {
+            "incident": number,
+            "service": incident["service"],
+            **answer(verdict, analyst),
+            "evidence": evidence,
+        }
+
+    @api.get("/api/alerts")
+    def list_alerts(
+        user=Depends(current),
+        limit: Annotated[int, Query(ge=1, le=PAGE)] = 20,
+        only_open: bool = False,
+    ):
+        return {"alerts": alerts.recent(user["tenant"], limit, only_open)}
+
+    @api.post("/api/alerts/{number}/acknowledge", status_code=204)
+    def acknowledge(number: RowId, user=Depends(operator)):
+        if not alerts.acknowledge(user["tenant"], number, user["username"]):
+            raise HTTPException(404, "No open alert")
+
+    @api.post("/api/alerts/{number}/resolve", status_code=204)
+    def resolve(number: RowId, user=Depends(operator)):
+        if not alerts.resolve(user["tenant"], number, user["username"]):
+            raise HTTPException(404, "No open alert")
+
+    @api.get("/api/documents")
+    def list_documents(user=Depends(current)):
+        return knowledge.overview(user["tenant"])
+
+    @api.post("/api/documents", status_code=201)
+    def add_document(file: UploadFile, user=Depends(operator)):
+        try:
+            added = documents.add(
+                user["tenant"], file.filename or "", file.file.read(), user["username"]
+            )
+        except DocumentError as exc:
+            raise HTTPException(422, str(exc)) from None
+        except TooManyDocuments:
+            raise HTTPException(409, "Delete a document before adding another") from None
+        knowledge.changed()
+        return added
+
+    @api.post("/api/documents/starter")
+    def add_starter_documents(user=Depends(operator)):
+        try:
+            added = documents.add_starters(user["tenant"], user["username"])
+        except TooManyDocuments:
+            raise HTTPException(409, "Delete a document before adding another") from None
+        knowledge.changed()
+        return {"added": added}
+
+    # A question can be private, so it is not part of the address.
+    @api.post("/api/documents/search")
+    def search_documents(body: Question, user=Depends(current)):
+        return {"passages": knowledge.search(user["tenant"], body.question, body.limit)}
+
+    @api.get("/api/documents/{number}")
+    def read_document(number: RowId, user=Depends(current)):
+        found = documents.get(user["tenant"], number)
+        if not found:
+            raise HTTPException(404, "Document unavailable")
+        return found
+
+    @api.delete("/api/documents/{number}", status_code=204)
+    def delete_document(number: RowId, user=Depends(admin)):
+        if not documents.delete(user["tenant"], number):
+            raise HTTPException(404, "Document unavailable")
+        knowledge.changed()
 
     # Outside /api, so the dashboard proxy never forwards it.
     @api.post("/ingest/logs", status_code=202, dependencies=[Depends(shipper)])
@@ -292,6 +526,11 @@ def factory():
                 "kafka_topic": os.getenv("SENTINEL_KAFKA_TOPIC") or TOPIC,
                 "secure_cookie": os.getenv("SENTINEL_SECURE_COOKIE", "false"),
                 "demo_urls": parse_urls(demo_urls) if demo_urls else None,
+                "models": os.getenv("SENTINEL_MODELS") or None,
+                "embedder": os.getenv("SENTINEL_EMBEDDER") or None,
+                "qdrant_url": os.getenv("SENTINEL_QDRANT_URL") or None,
+                "qdrant_key": os.getenv("SENTINEL_QDRANT_KEY") or None,
+                "qdrant_path": os.getenv("SENTINEL_QDRANT_PATH") or None,
                 "ingest_token": os.getenv("SENTINEL_INGEST_TOKEN") or None,
                 "threshold": os.getenv("LATENCY_MS", "500"),
             }

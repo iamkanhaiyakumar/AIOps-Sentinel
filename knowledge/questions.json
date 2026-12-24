@@ -1,0 +1,130 @@
+[
+ {
+  "question": "Why is the page taking forever to load?",
+  "runbook": "slow-responses"
+ },
+ {
+  "question": "Requests are slow but the processor and the database look idle",
+  "runbook": "slow-responses"
+ },
+ {
+  "question": "Where did the time go if the service was only waiting?",
+  "runbook": "slow-responses"
+ },
+ {
+  "question": "What duration is normal for the Users service?",
+  "runbook": "slow-responses"
+ },
+ {
+  "question": "The processor is at 100 percent",
+  "runbook": "high-cpu"
+ },
+ {
+  "question": "How do I find the function that burns processor time?",
+  "runbook": "high-cpu"
+ },
+ {
+  "question": "Load went up right after we shipped a new release",
+  "runbook": "high-cpu"
+ },
+ {
+  "question": "cpu_ms is almost as large as duration_ms",
+  "runbook": "high-cpu"
+ },
+ {
+  "question": "The process gets killed by the operating system",
+  "runbook": "high-memory"
+ },
+ {
+  "question": "RAM keeps growing all day",
+  "runbook": "high-memory"
+ },
+ {
+  "question": "Should I restart a leaking service right away?",
+  "runbook": "high-memory"
+ },
+ {
+  "question": "Our cache never stops growing",
+  "runbook": "high-memory"
+ },
+ {
+  "question": "Queries take ages",
+  "runbook": "slow-database"
+ },
+ {
+  "question": "How can I tell that a missing index is the problem?",
+  "runbook": "slow-database"
+ },
+ {
+  "question": "A transaction is blocking everyone else",
+  "runbook": "slow-database"
+ },
+ {
+  "question": "May I delete old rows to speed things up?",
+  "runbook": "slow-database"
+ },
+ {
+  "question": "ConnectionRefusedError",
+  "runbook": "connection-failure"
+ },
+ {
+  "question": "The service cannot reach its dependency",
+  "runbook": "connection-failure"
+ },
+ {
+  "question": "What does status 503 mean here?",
+  "runbook": "connection-failure"
+ },
+ {
+  "question": "Could an expired certificate cause this?",
+  "runbook": "connection-failure"
+ },
+ {
+  "question": "We see many 500 errors",
+  "runbook": "application-errors"
+ },
+ {
+  "question": "ValueError in the logs",
+  "runbook": "application-errors"
+ },
+ {
+  "question": "Only some inputs crash the service",
+  "runbook": "application-errors"
+ },
+ {
+  "question": "How do I read the traceback of one failed request?",
+  "runbook": "application-errors"
+ },
+ {
+  "question": "Who is allowed to close an alert?",
+  "runbook": "alert-handling"
+ },
+ {
+  "question": "When should I wake up a colleague?",
+  "runbook": "alert-handling"
+ },
+ {
+  "question": "What do we write after an outage?",
+  "runbook": "alert-handling"
+ },
+ {
+  "question": "Can a viewer upload a runbook?",
+  "runbook": "alert-handling"
+ },
+ {
+  "question": "New logs do not show up on the dashboard",
+  "runbook": "platform-operations"
+ },
+ {
+  "question": "How do I load yesterday's logs again?",
+  "runbook": "platform-operations"
+ },
+ {
+  "question": "Grafana is empty",
+  "runbook": "platform-operations"
+ },
+ {
+  "question": "Go back to the previous model version",
+  "runbook": "platform-operations"
+ }
+]

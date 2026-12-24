@@ -1,4 +1,4 @@
-# Starts PostgreSQL, Redis and the OpenTelemetry Collector in Docker and waits until they are healthy.
+# Starts PostgreSQL, Redis, Qdrant and the OpenTelemetry Collector in Docker and waits until they are healthy.
 # Dot-source it to also set the connection variables in the current terminal.
 # -Monitoring also starts Prometheus and Grafana, which need more memory.
 # -Streaming also starts Kafka, and the API then sends logs through it.
@@ -13,10 +13,20 @@ if (!(Test-Path $envFile)) {
     $value = -join ($bytes | ForEach-Object { $_.ToString('x2') })
     [IO.File]::WriteAllText($envFile, "POSTGRES_PASSWORD=$value`nPOSTGRES_PORT=5433`nREDIS_PORT=6379`n")
 }
+# Older .env files have no key for Qdrant yet. Everything already in the file stays.
+if (!(Select-String -Quiet -Path $envFile -Pattern '^\s*QDRANT_API_KEY\s*=\s*\S')) {
+    $bytes = New-Object byte[] 24
+    $random = [Security.Cryptography.RandomNumberGenerator]::Create()
+    $random.GetBytes($bytes)
+    $random.Dispose()
+    $value = -join ($bytes | ForEach-Object { $_.ToString('x2') })
+    [IO.File]::AppendAllText($envFile, "`nQDRANT_API_KEY=$value`n")
+}
 $config = @{
     POSTGRES_PORT = '5433'; REDIS_PORT = '6379'
     OTLP_PORT = '4318'; COLLECTOR_METRICS_PORT = '8889'; COLLECTOR_HEALTH_PORT = '13133'
     PROMETHEUS_PORT = '9090'; GRAFANA_PORT = '3001'; KAFKA_PORT = '9092'
+    QDRANT_PORT = '6333'
 }
 Get-Content $envFile | ForEach-Object {
     if ($_ -match '^\s*([A-Z_]+)\s*=\s*(.*?)\s*$' -and $Matches[2]) { $config[$Matches[1]] = $Matches[2] }
@@ -41,6 +51,8 @@ $secret = [Uri]::EscapeDataString($config.POSTGRES_PASSWORD)
 $env:SENTINEL_DATABASE_URL = "postgresql+psycopg://sentinel:$secret@127.0.0.1:$($config.POSTGRES_PORT)/sentinel"
 $env:SENTINEL_REDIS_URL = "redis://127.0.0.1:$($config.REDIS_PORT)/0"
 $env:OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:$($config.OTLP_PORT)"
+$env:SENTINEL_QDRANT_URL = "http://127.0.0.1:$($config.QDRANT_PORT)"
+$env:SENTINEL_QDRANT_KEY = $config.QDRANT_API_KEY
 if ($Streaming) { $env:SENTINEL_KAFKA_SERVERS = "127.0.0.1:$($config.KAFKA_PORT)" }
 if ($Monitoring) {
     $env:SENTINEL_PROMETHEUS_URL = "http://127.0.0.1:$($config.PROMETHEUS_PORT)"

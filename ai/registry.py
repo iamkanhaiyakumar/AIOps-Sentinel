@@ -8,7 +8,6 @@ if ai/evaluate.py approved it, otherwise "challenger". Running it again adds not
 import hashlib
 import json
 import os
-import subprocess
 from importlib.metadata import version
 from pathlib import Path
 
@@ -24,6 +23,8 @@ from mlflow.utils import requirements_utils  # noqa: E402
 
 from ai.anomaly import MODELS  # noqa: E402
 from ai.datasets import REPORTS, ROOT  # noqa: E402
+from ai.sources import code_version  # noqa: E402
+from services.inference import CauseModel  # noqa: E402
 
 STORE = ROOT / ".local-mlflow"
 # Which file holds the models of a task, and the name of the model when it holds only one.
@@ -69,13 +70,11 @@ def fingerprint(*parts: object) -> str:
 
 def sources() -> dict[str, str]:
     """The code and data behind the models."""
-    git = ["git", "-C", str(ROOT)]
-    commit = subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True)  # noqa: S603
-    changes = subprocess.run([*git, "status", "--porcelain"], capture_output=True, text=True)  # noqa: S603
+    commit, changed = code_version()
     lock = ROOT / "dvc.lock"
     return {
-        "git_commit": commit.stdout.strip() or "unknown",
-        "uncommitted_changes": str(bool(changes.stdout.strip())).lower(),
+        "git_commit": commit,
+        "uncommitted_changes": str(changed).lower(),
         "dvc_lock_md5": hashlib.md5(lock.read_bytes(), usedforsecurity=False).hexdigest()
         if lock.exists()
         else "unknown",
@@ -177,11 +176,42 @@ def register(client: MlflowClient, task: str, judged: dict, models: dict[str, di
     return {"versions": versions, alias: versions[judged["best_model"]]}
 
 
+def record_drift(client: MlflowClient, report: dict) -> bool:
+    """Record the check of the drift detection. Returns False if it is known already."""
+    experiment = client.get_experiment_by_name("drift")
+    number = experiment.experiment_id if experiment else client.create_experiment("drift")
+    mark = fingerprint(report)
+    if existing_run(client, number, mark):
+        return False
+    with mlflow.start_run(experiment_id=number, run_name="Kolmogorov-Smirnov with median"):
+        mlflow.set_tags(sources())
+        for name in ("bgl", "hdfs"):
+            for period, count in report[name]["changed"].items():
+                key = f"{name}_changed_{period}".replace(",", "").replace(" ", "_")
+                mlflow.log_metric(key, count)
+        for service, sizes in report["services"].items():
+            for size, rates in sizes.items():
+                for factor, rate in rates.items():
+                    key = f"{service}_{size}_x{factor}_warned".replace(" ", "_")
+                    mlflow.log_metric(key, rate)
+        mlflow.set_tag("fingerprint", mark)
+    return True
+
+
 def main() -> None:
     client = connect()
     judged = json.loads((REPORTS / "evaluation.json").read_text(encoding="utf-8"))
     for task, result in judged.items():
-        print(task, json.dumps(register(client, task, result, saved_models(task))))
+        found = register(client, task, result, saved_models(task))
+        print(task, json.dumps(found))
+        if task == "incident-cause":
+            # The name that ai/release.py and the alerts use for the same model.
+            content = (MODELS / "incident-cause.json").read_bytes()
+            number = found["versions"][FILES[task][0][1]]
+            name = CauseModel(content).version
+            client.set_model_version_tag(task, number, "application_version", name)
+    drift = json.loads((REPORTS / "drift.json").read_text(encoding="utf-8"))
+    print("drift", "recorded" if record_drift(client, drift) else "known")
 
 
 if __name__ == "__main__":
