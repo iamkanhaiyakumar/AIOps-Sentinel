@@ -36,3 +36,35 @@ stages:
       hash: md5
       md5: 0c6e6d006c121e12ea15172ed49e9016
       size: 10790865
+  anomaly:
+    cmd: python -m ai.anomaly
+    deps:
+    - path: ai/anomaly.py
+      hash: md5
+      md5: c5f601343f553c8d36f12eef4013b253
+      size: 8645
+    - path: ai/reports/features.json
+      hash: md5
+      md5: f3163070a5fcececd0e782178278a438
+      size: 7714
+    - path: data/processed/bgl.parquet
+      hash: md5
+      md5: b2b83aada87012b35ff63d4f7179c42a
+      size: 240581
+    - path: data/processed/hdfs.parquet
+      hash: md5
+      md5: 0c6e6d006c121e12ea15172ed49e9016
+      size: 10790865
+    outs:
+    - path: ai/reports/anomaly.json
+      hash: md5
+      md5: 4e9f6b973d3e72c4d86f0312ad347fa1
+      size: 9853
+    - path: data/models/anomaly-bgl.joblib
+      hash: md5
+      md5: f09e01840dfcc297f5b41b6a2198e736
+      size: 4013794
+    - path: data/models/anomaly-hdfs.joblib
+      hash: md5
+      md5: 1392f53754a3d9d8c0a14bbba61657c1
+      size: 2432034

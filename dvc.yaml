@@ -13,3 +13,15 @@ stages:
       - data/processed/hdfs.parquet
       - ai/reports/features.json:
           cache: false
+  anomaly:
+    cmd: python -m ai.anomaly
+    deps:
+      - ai/anomaly.py
+      - ai/reports/features.json
+      - data/processed/bgl.parquet
+      - data/processed/hdfs.parquet
+    outs:
+      - data/models/anomaly-bgl.joblib
+      - data/models/anomaly-hdfs.joblib
+      - ai/reports/anomaly.json:
+          cache: false

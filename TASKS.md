@@ -25,7 +25,7 @@
 - [x] 15. Validate datasets
 - [x] 16. Exploratory analysis
 - [x] 17. Features
-- [ ] 18. Isolation Forest
+- [x] 18. Isolation Forest
 - [ ] 19. Incident classifier
 - [ ] 20. XGBoost prediction
 - [ ] 21. Evaluate and register in MLflow

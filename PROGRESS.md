@@ -1,3 +1,10 @@
+# 24 Dec 2026 - Isolation Forest milestone
+18/56 verified. Task 18 complete: an Isolation Forest is trained and compared with a simple rule and a statistical baseline on an unseen test period.
+The forest does not win. On BGL it scores F1 0.59 against 0.87 for the rule "any FATAL line"; on HDFS 0.52 against 0.87 for the distance from the average. Five random seeds gave nearly the same results. The target of 0.90 is not reached by any method.
+Seven new unit tests cover the scoring, thresholds, saved models and that the test period never influences a choice.
+The ingestion and Kafka tests were run again against the containers after the parser fix of task 17: 50 passed.
+The models are not connected to the live application yet.
+
 # 24 Dec 2026 - Feature tables milestone
 17/56 verified. Task 17 complete: BGL becomes one row per hour and HDFS one row per block, split by time into training, validation and test, and versioned with DVC.
 The BGL table accounts for all 4,747,963 lines and the HDFS table for all 575,061 blocks. Rebuilding gave identical files, and a deleted table was restored from the DVC cache.
