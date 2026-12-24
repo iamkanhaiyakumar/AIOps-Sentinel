@@ -39,5 +39,48 @@ services:
       - "127.0.0.1:${COLLECTOR_HEALTH_PORT:-13133}:13133"
     mem_limit: 128m
     # The image has no shell for a healthcheck, so start-infra.ps1 polls the health port.
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    profiles: [monitoring]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=512MB
+    environment:
+      GOMEMLIMIT: 200MiB
+    volumes:
+      - ./infrastructure/prometheus:/etc/prometheus:ro
+      - metrics:/prometheus
+    ports: ["127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"]
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/ready"]
+      interval: 5s
+      retries: 12
+  grafana:
+    image: grafana/grafana:13.4.1
+    profiles: [monitoring]
+    environment:
+      # Read-only without sign-in. No admin account exists; dashboards come from files.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/provisioning/dashboards/services.json
+    volumes:
+      - ./infrastructure/grafana:/etc/grafana/provisioning:ro
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3001}:3000"]
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      start_period: 120s
+      retries: 12
 volumes:
   db:
+  metrics:

@@ -1,3 +1,9 @@
+# 23 Dec 2026 - Prometheus and Grafana milestone
+10/56 verified. Task 10 complete: Prometheus 3.17.0 stores service metrics from the Collector and Grafana 13.4.1 shows them in a provisioned dashboard with three alert rules.
+92 pytest checks passed against the containers, covering the path from a demo service to Prometheus, every dashboard query, read-only access and the alert rules through promtool.
+Checked by hand with two demo processes under steady load: the latency alert fired 55 seconds after a fault, for the faulty service only, and cleared 121 seconds after recovery. The missing-Collector alert fired after 51 seconds and cleared when it returned. The dashboard was checked in the browser.
+Alerts notify nobody yet. The product dashboard was not changed or rebuilt.
+
 # 23 Dec 2026 - OpenTelemetry Collector milestone
 9/56 verified. Task 8 complete: the API and demo services send traces, request metrics and process logs to a real OpenTelemetry Collector 0.167.0 in Docker.
 80 pytest checks passed against the PostgreSQL, Redis and Collector containers, covering all three signals, joining a log to its trace, invalid data and private values.

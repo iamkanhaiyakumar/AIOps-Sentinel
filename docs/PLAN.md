@@ -26,6 +26,11 @@ The Collector writes traces and logs to rotating files in the Git-ignored .local
 
 If the Collector is down, requests are not affected. Exports are retried for about 10 seconds and then dropped, and stopping a process can take about 10 seconds longer.
 
+## Prometheus and Grafana
+Both run only with `start-infra.ps1 -Monitoring`, because Grafana alone uses about 300 MB. Prometheus reads the Collector every 10 seconds and keeps up to 7 days or 512 MB. Grafana shows one dashboard from infrastructure/grafana. It is read-only without sign-in, has no admin account and must stay on loopback. These metrics cover whole services, not workspaces, so they are for operators of the platform and are not part of the tenant dashboard.
+
+infrastructure/prometheus/alerts.yml covers high latency (p95 above 500 ms), server errors above 5% and a missing Collector. Alerts are visible in Prometheus and Grafana but notify nobody and do not open incidents; live alerts are task 27. Rates need steady traffic: a single simulation change is too little to raise a latency alert. If one service stops while others run, no alert fires.
+
 ## Logging
 services/logs.py formats process logs as JSON and replaces the Uvicorn access log, which would include raw paths. Requests are logged by route template. Storage errors log the exception type only, because driver messages can contain connection details. Unexpected errors include a traceback. Each line carries the active trace id, which task 9 can use to join logs with traces.
 

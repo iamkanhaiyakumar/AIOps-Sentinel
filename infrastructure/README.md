@@ -1,1 +1,1 @@
-Local container definitions live in ../docker-compose.yml. otel/collector.yaml configures the OpenTelemetry Collector. Production deployment is pending.
+Local container definitions live in ../docker-compose.yml. otel/collector.yaml configures the OpenTelemetry Collector, prometheus/ holds scraping and alert rules, and grafana/ holds the data source and dashboard. Production deployment is pending.
