@@ -1,3 +1,24 @@
+# 24 Dec 2026 - Isolation Forest milestone
+18/56 verified. Task 18 complete: an Isolation Forest is trained and compared with a simple rule and a statistical baseline on an unseen test period.
+The forest does not win. On BGL it scores F1 0.59 against 0.87 for the rule "any FATAL line"; on HDFS 0.52 against 0.87 for the distance from the average. Five random seeds gave nearly the same results. The target of 0.90 is not reached by any method.
+Seven new unit tests cover the scoring, thresholds, saved models and that the test period never influences a choice.
+The ingestion and Kafka tests were run again against the containers after the parser fix of task 17: 50 passed.
+The models are not connected to the live application yet.
+
+# 24 Dec 2026 - Feature tables milestone
+17/56 verified. Task 17 complete: BGL becomes one row per hour and HDFS one row per block, split by time into training, validation and test, and versioned with DVC.
+The BGL table accounts for all 4,747,963 lines and the HDFS table for all 575,061 blocks. Rebuilding gave identical files, and a deleted table was restored from the DVC cache.
+Seven new unit tests cover the counts, silent hours, the splits and leakage: changing later logs does not change earlier rows.
+A parser defect was found and fixed: zero-padded addresses made only of digits were taken for numbers, which split one BGL message into two patterns. The accuracy on the five benchmark datasets did not change.
+BGL drifts strongly: messages outside the frequent patterns grow from 3% of the lines in training to 82% in the test period.
+No model has been trained yet. DVC has no shared storage.
+
+# 24 Dec 2026 - Exploratory analysis milestone
+16/56 verified. Task 16 complete: HDFS and BGL are explored with three charts, and ai/EXPLORATION.md turns the findings into decisions for features, baselines and evaluation.
+Measured on the first 80% of the data: the word FATAL alone finds BGL alert lines with F1 0.57, and an alert makes another one in the next hour about three times as likely. HDFS blocks have only 575 distinct event combinations, so high scores there are weak evidence.
+Four new unit tests cover episodes, windows, scores and keeping the test period out. The HDFS event matrix was checked against the labels for all blocks and against the log order for the first 142,464 blocks.
+No model has been trained yet.
+
 # 24 Dec 2026 - Dataset validation milestone
 15/56 verified. Task 15 complete: seven public log datasets are pinned to their Zenodo checksums and validated, with reports in ai/reports.
 HDFS (11.2 million lines) and BGL (4.7 million) have no malformed lines or missing labels. BGL's anomalies are very uneven over time, and 10% of HDFS blocks cross an 80% time cut, so ai/README.md sets rules for splitting.

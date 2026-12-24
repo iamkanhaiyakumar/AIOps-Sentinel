@@ -27,6 +27,8 @@ MASKS = [
         (r"\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b", "<ip>"),
         (r"\b0x[0-9a-f]+\b", "<hex>"),
         (r"\b(?=[a-f]*\d)(?=\d*[a-f])[0-9a-f]{8,}\b", "<hex>"),
+        # Zero-padded addresses such as 00544988 are hex too, even when they have only digits.
+        (r"(?<![\w.,:+-])0\d{7}(?![\w.,:-]*\d)\b", "<hex>"),
         (r'"[^"]*"', "<text>"),
         (r"(?<![A-Za-z0-9])[+-]?\d+(?:[.,:]\d+)*|\d+(?:[.,:]\d+)*", "<num>"),
     )
@@ -70,17 +72,23 @@ class PatternSet:
     def _group(self, service: str, level: str, tokens: list[str]) -> list[Pattern]:
         return self.groups.setdefault((service, level, len(tokens)), [])
 
-    def assign(self, service: str, level: str, message: str, at: int) -> Pattern:
-        """Return the pattern of a message, widening the closest one or adding a new one."""
-        tokens = tokenize(message)
-        group = self._group(service, level, tokens)
+    def match(self, service: str, level: str, tokens: list[str]) -> Pattern | None:
+        """Return the closest pattern without changing anything, or None for a new kind."""
         best, score = None, -1
-        for pattern in group:
+        for pattern in self.groups.get((service, level, len(tokens)), []):
             pairs = zip(pattern.tokens, tokens, strict=True)
             equal = sum(ours == theirs != WILDCARD for ours, theirs in pairs)
             if equal > score:
                 best, score = pattern, equal
         if best and (best.tokens == tokens or score >= SIMILARITY * len(tokens)):
+            return best
+        return None
+
+    def assign(self, service: str, level: str, message: str, at: int) -> Pattern:
+        """Return the pattern of a message, widening the closest one or adding a new one."""
+        tokens = tokenize(message)
+        best = self.match(service, level, tokens)
+        if best:
             best.tokens = [
                 ours if ours == theirs else WILDCARD
                 for ours, theirs in zip(best.tokens, tokens, strict=True)
@@ -89,7 +97,7 @@ class PatternSet:
             best.first, best.last = min(best.first, at), max(best.last, at)
         else:
             best = Pattern(service, level, tokens, 1, at, at)
-            group.append(best)
+            self._group(service, level, tokens).append(best)
         best.changed = True
         return best
 

@@ -23,9 +23,9 @@
 ## 26 Dec — ML
 
 - [x] 15. Validate datasets
-- [ ] 16. Exploratory analysis
-- [ ] 17. Features
-- [ ] 18. Isolation Forest
+- [x] 16. Exploratory analysis
+- [x] 17. Features
+- [x] 18. Isolation Forest
 - [ ] 19. Incident classifier
 - [ ] 20. XGBoost prediction
 - [ ] 21. Evaluate and register in MLflow

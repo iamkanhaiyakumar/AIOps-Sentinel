@@ -1,0 +1,27 @@
+# Rebuild with .\dvc.ps1 repro. dvc.lock records the exact inputs and results of the last run.
+stages:
+  features:
+    cmd: python -m ai.features
+    deps:
+      - ai/datasets.py
+      - ai/features.py
+      - services/log_parser.py
+      - data/raw/loghub/BGL.zip
+      - data/raw/loghub/HDFS_v1.zip
+    outs:
+      - data/processed/bgl.parquet
+      - data/processed/hdfs.parquet
+      - ai/reports/features.json:
+          cache: false
+  anomaly:
+    cmd: python -m ai.anomaly
+    deps:
+      - ai/anomaly.py
+      - ai/reports/features.json
+      - data/processed/bgl.parquet
+      - data/processed/hdfs.parquet
+    outs:
+      - data/models/anomaly-bgl.joblib
+      - data/models/anomaly-hdfs.joblib
+      - ai/reports/anomaly.json:
+          cache: false

@@ -1,0 +1,6 @@
+# Only for work in ai/. The API and the demo services do not need these.
+numpy>=1.26,<3
+pandas>=2.2,<3
+matplotlib>=3.9,<4
+pyarrow>=16
+scikit-learn>=1.5,<2
