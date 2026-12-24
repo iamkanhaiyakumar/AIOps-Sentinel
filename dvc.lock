@@ -1,0 +1,38 @@
+schema: '2.0'
+stages:
+  features:
+    cmd: python -m ai.features
+    deps:
+    - path: ai/datasets.py
+      hash: md5
+      md5: 9b033c7357db524414152e5fb7e5c802
+      size: 12915
+    - path: ai/features.py
+      hash: md5
+      md5: 9cc72a77ce38ef5b41f4d11f9fac53dd
+      size: 9831
+    - path: data/raw/loghub/BGL.zip
+      hash: md5
+      md5: 4452953c470f2d95fcb32d5f6e733f7a
+      size: 57489019
+    - path: data/raw/loghub/HDFS_v1.zip
+      hash: md5
+      md5: 76a24b4d9a6164d543fb275f89773260
+      size: 186645559
+    - path: services/log_parser.py
+      hash: md5
+      md5: 46dbd5b2553ac62c0bd43277f80018ac
+      size: 4080
+    outs:
+    - path: ai/reports/features.json
+      hash: md5
+      md5: f3163070a5fcececd0e782178278a438
+      size: 7714
+    - path: data/processed/bgl.parquet
+      hash: md5
+      md5: b2b83aada87012b35ff63d4f7179c42a
+      size: 240581
+    - path: data/processed/hdfs.parquet
+      hash: md5
+      md5: 0c6e6d006c121e12ea15172ed49e9016
+      size: 10790865

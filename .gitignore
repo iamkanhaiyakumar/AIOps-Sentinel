@@ -15,3 +15,4 @@ traces/
 .local-telemetry/
 .local-status.json
 .local-ingest.token
+.tools/

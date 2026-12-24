@@ -123,7 +123,7 @@ The design system uses shadcn/ui on Tailwind.
 - Statistical baseline alongside Isolation Forest (18).
 - RAG adds reranking to hybrid retrieval and returns citations (31).
 - Engineer feedback on resolved incidents feeds a retraining pipeline, with drift checks (28).
-- DVC versions datasets and MLflow tracks models (17, 21). The public archives do not need DVC: ai/datasets.py pins each one to a Zenodo record and checksum. DVC starts with the first derived dataset.
+- DVC versions datasets and MLflow tracks models (17, 21). The public archives do not need DVC: ai/datasets.py pins each one to a Zenodo record and checksum. dvc.yaml builds the feature tables and dvc.lock records their versions. DVC lives in its own folder (.tools), because installing it next to the project would change shared packages.
 - Thunderbird (29.6 GiB) is left out for now because it is too large for the development laptop.
 - The fault simulator covers CPU, memory, database latency, connection failures and application errors, and labels each incident with its true cause (13).
 

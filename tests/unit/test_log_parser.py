@@ -16,6 +16,8 @@ def templates(messages, level="info"):
     ("message", "expected"),
     [
         ("took 1820ms for 12.5%", "took <num>ms for <num>%"),
+        ("iar 00544988 dear 0245a7e0", "iar <hex> dear <hex>"),
+        ("order 12345678 of 0123456789", "order <num> of <num>"),
         ("block blk_-695229586 from /10.250.19.102:54106", "block blk_<num> from /<ip>"),
         (
             "id 550e8400-e29b-41d4-a716-446655440000 at 2026-12-24T10:00:01.123Z",
