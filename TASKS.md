@@ -26,16 +26,16 @@
 - [x] 16. Exploratory analysis
 - [x] 17. Features
 - [x] 18. Isolation Forest
-- [ ] 19. Incident classifier
-- [ ] 20. XGBoost prediction
-- [ ] 21. Evaluate and register in MLflow
+- [x] 19. Incident classifier
+- [x] 20. XGBoost prediction
+- [x] 21. Evaluate and register in MLflow
 
 ## 27 Dec — Deep learning
 
-- [ ] 22. Sequential datasets
-- [ ] 23. Autoencoder
-- [ ] 24. LSTM
-- [ ] 25. Compare models
+- [x] 22. Sequential datasets
+- [x] 23. Autoencoder
+- [x] 24. LSTM
+- [x] 25. Compare models
 - [ ] 26. Inference API
 - [ ] 27. Live anomaly alerts
 - [ ] 28. Versioning and drift

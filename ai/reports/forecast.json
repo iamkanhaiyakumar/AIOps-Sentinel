@@ -1,0 +1,214 @@
+{
+  "features": 87,
+  "test_hours": 1030,
+  "test_alerts": 109,
+  "test_alerts_after_a_quiet_hour": 82,
+  "methods": {
+    "Rule: alert now": {
+      "validation": {
+        "precision": 0.2479,
+        "recall": 0.25,
+        "f1": 0.2489,
+        "pr_auc": 0.1464,
+        "roc_auc": 0.5769,
+        "reported": 117
+      },
+      "test": {
+        "precision": 0.25,
+        "recall": 0.2477,
+        "f1": 0.2488,
+        "pr_auc": 0.1415,
+        "roc_auc": 0.5799,
+        "reported": 108,
+        "f1_interval": [
+          0.1608,
+          0.3333
+        ]
+      },
+      "test_after_a_quiet_hour": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "pr_auc": 0.0889,
+        "roc_auc": 0.5,
+        "reported": 0
+      }
+    },
+    "Rule: alerts in the last 24 hours": {
+      "validation": {
+        "precision": 0.1239,
+        "recall": 0.7586,
+        "f1": 0.2131,
+        "pr_auc": 0.1277,
+        "roc_auc": 0.5202,
+        "reported": 710
+      },
+      "test": {
+        "precision": 0.1212,
+        "recall": 0.7615,
+        "f1": 0.2091,
+        "pr_auc": 0.1245,
+        "roc_auc": 0.5854,
+        "reported": 685,
+        "f1_interval": [
+          0.1664,
+          0.2497
+        ]
+      },
+      "test_after_a_quiet_hour": {
+        "precision": 0.0993,
+        "recall": 0.7073,
+        "f1": 0.1742,
+        "pr_auc": 0.1008,
+        "roc_auc": 0.5666,
+        "reported": 584
+      }
+    },
+    "Logistic regression": {
+      "validation": {
+        "precision": 0.3137,
+        "recall": 0.2759,
+        "f1": 0.2936,
+        "pr_auc": 0.1945,
+        "roc_auc": 0.6002,
+        "reported": 102
+      },
+      "test": {
+        "precision": 0.2424,
+        "recall": 0.2936,
+        "f1": 0.2656,
+        "pr_auc": 0.1968,
+        "roc_auc": 0.6154,
+        "reported": 132,
+        "f1_interval": [
+          0.1854,
+          0.3419
+        ]
+      },
+      "test_after_a_quiet_hour": {
+        "precision": 0.1786,
+        "recall": 0.061,
+        "f1": 0.0909,
+        "pr_auc": 0.122,
+        "roc_auc": 0.5495,
+        "reported": 28
+      },
+      "brier": 0.093
+    },
+    "XGBoost": {
+      "validation": {
+        "precision": 0.3378,
+        "recall": 0.2155,
+        "f1": 0.2632,
+        "pr_auc": 0.2434,
+        "roc_auc": 0.6153,
+        "reported": 74
+      },
+      "test": {
+        "precision": 0.25,
+        "recall": 0.2661,
+        "f1": 0.2578,
+        "pr_auc": 0.1932,
+        "roc_auc": 0.6298,
+        "reported": 116,
+        "f1_interval": [
+          0.1683,
+          0.3374
+        ]
+      },
+      "test_after_a_quiet_hour": {
+        "precision": 0.1667,
+        "recall": 0.0244,
+        "f1": 0.0426,
+        "pr_auc": 0.1231,
+        "roc_auc": 0.5696,
+        "reported": 12
+      },
+      "options": {
+        "max_depth": 4,
+        "learning_rate": 0.03,
+        "min_child_weight": 10,
+        "trees": 28
+      },
+      "tried": [
+        {
+          "max_depth": 2,
+          "learning_rate": 0.03,
+          "min_child_weight": 1,
+          "trees": 29,
+          "validation_pr_auc": 0.243
+        },
+        {
+          "max_depth": 2,
+          "learning_rate": 0.03,
+          "min_child_weight": 10,
+          "trees": 29,
+          "validation_pr_auc": 0.2383
+        },
+        {
+          "max_depth": 2,
+          "learning_rate": 0.1,
+          "min_child_weight": 1,
+          "trees": 8,
+          "validation_pr_auc": 0.2301
+        },
+        {
+          "max_depth": 2,
+          "learning_rate": 0.1,
+          "min_child_weight": 10,
+          "trees": 7,
+          "validation_pr_auc": 0.2267
+        },
+        {
+          "max_depth": 4,
+          "learning_rate": 0.03,
+          "min_child_weight": 1,
+          "trees": 8,
+          "validation_pr_auc": 0.2135
+        },
+        {
+          "max_depth": 4,
+          "learning_rate": 0.03,
+          "min_child_weight": 10,
+          "trees": 28,
+          "validation_pr_auc": 0.2434
+        },
+        {
+          "max_depth": 4,
+          "learning_rate": 0.1,
+          "min_child_weight": 1,
+          "trees": 11,
+          "validation_pr_auc": 0.2032
+        },
+        {
+          "max_depth": 4,
+          "learning_rate": 0.1,
+          "min_child_weight": 10,
+          "trees": 27,
+          "validation_pr_auc": 0.2139
+        }
+      ],
+      "brier": 0.0929,
+      "most_used_features": {
+        "alert_now": 0.1665,
+        "alert_now_3h": 0.1098,
+        "hours_since_alert": 0.0598,
+        "pattern_47": 0.0565,
+        "pattern_37": 0.0465,
+        "fatal_3h": 0.0422,
+        "patterns": 0.0397,
+        "fatal": 0.0363,
+        "pattern_14": 0.0363,
+        "pattern_17": 0.0314
+      },
+      "test_pr_auc_by_seed": [
+        0.1932,
+        0.2075,
+        0.1967,
+        0.2024,
+        0.1979
+      ]
+    }
+  },
+  "brier_of_always_the_training_rate": 0.0959
+}

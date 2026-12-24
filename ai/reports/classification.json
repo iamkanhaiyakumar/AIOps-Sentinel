@@ -1,0 +1,395 @@
+{
+  "simulator": {
+    "incidents": 360,
+    "causes": [
+      "connection",
+      "cpu",
+      "database",
+      "error",
+      "latency",
+      "memory"
+    ],
+    "distinct_texts": 3,
+    "most_any_text_model_can_reach": 0.5,
+    "methods": {
+      "Rule written by hand": {
+        "accuracy": 1.0,
+        "macro_f1": 1.0,
+        "confusion": [
+          [
+            60,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            60,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            60,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            60,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            60
+          ]
+        ]
+      },
+      "Random Forest, measurements": {
+        "accuracy": 0.9972,
+        "macro_f1": 0.9972,
+        "confusion": [
+          [
+            60,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            60,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            59,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            60,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            60
+          ]
+        ]
+      },
+      "Random Forest, only duration and failure": {
+        "accuracy": 0.8222,
+        "macro_f1": 0.8189,
+        "confusion": [
+          [
+            60,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            52,
+            0,
+            0,
+            2,
+            6
+          ],
+          [
+            0,
+            0,
+            30,
+            0,
+            27,
+            3
+          ],
+          [
+            1,
+            0,
+            0,
+            59,
+            0,
+            0
+          ],
+          [
+            0,
+            5,
+            6,
+            0,
+            45,
+            4
+          ],
+          [
+            0,
+            8,
+            1,
+            0,
+            1,
+            50
+          ]
+        ]
+      },
+      "Random Forest, text": {
+        "accuracy": 0.5,
+        "macro_f1": 0.4,
+        "confusion": [
+          [
+            60,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            60,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            60,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            60,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            60,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            60,
+            0
+          ]
+        ]
+      },
+      "Embedding, text": {
+        "accuracy": 0.5,
+        "macro_f1": 0.4,
+        "confusion": [
+          [
+            60,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            60
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            60
+          ],
+          [
+            0,
+            0,
+            0,
+            60,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            60
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            60
+          ]
+        ]
+      }
+    }
+  },
+  "bgl_category": {
+    "train_texts": 65,
+    "train_labels": 31,
+    "validation": {
+      "texts": 39,
+      "texts_new_to_the_model": 19,
+      "texts_of_unknown_label": 14,
+      "methods": {
+        "Always KERNDTLB": {
+          "accuracy": 0.0,
+          "macro_f1": 0.0,
+          "accuracy_new_texts": 0.0,
+          "accuracy_by_lines": 0.0
+        },
+        "Random Forest, text": {
+          "accuracy": 0.6154,
+          "macro_f1": 0.6103,
+          "accuracy_new_texts": 0.2105,
+          "accuracy_by_lines": 0.5441
+        },
+        "Embedding, text": {
+          "accuracy": 0.641,
+          "macro_f1": 0.6357,
+          "accuracy_new_texts": 0.2632,
+          "accuracy_by_lines": 0.6423
+        }
+      }
+    },
+    "test": {
+      "texts": 23,
+      "texts_new_to_the_model": 12,
+      "texts_of_unknown_label": 7,
+      "methods": {
+        "Always KERNDTLB": {
+          "accuracy": 0.0435,
+          "macro_f1": 0.0049,
+          "accuracy_new_texts": 0.0,
+          "accuracy_by_lines": 0.0004
+        },
+        "Random Forest, text": {
+          "accuracy": 0.6957,
+          "macro_f1": 0.5,
+          "accuracy_new_texts": 0.4167,
+          "accuracy_by_lines": 0.971
+        },
+        "Embedding, text": {
+          "accuracy": 0.6957,
+          "macro_f1": 0.4524,
+          "accuracy_new_texts": 0.4167,
+          "accuracy_by_lines": 0.971
+        }
+      }
+    }
+  },
+  "bgl_severity": {
+    "train_texts": 13619,
+    "train_labels": 7,
+    "validation": {
+      "texts": 855,
+      "texts_new_to_the_model": 464,
+      "texts_of_unknown_label": 0,
+      "methods": {
+        "Always INFO": {
+          "accuracy": 0.3485,
+          "macro_f1": 0.0738,
+          "accuracy_new_texts": 0.5172,
+          "accuracy_by_lines": 0.9043
+        },
+        "Random Forest, text": {
+          "accuracy": 0.9193,
+          "macro_f1": 0.8559,
+          "accuracy_new_texts": 0.8534,
+          "accuracy_by_lines": 0.9521
+        },
+        "Embedding, text": {
+          "accuracy": 0.7637,
+          "macro_f1": 0.507,
+          "accuracy_new_texts": 0.7328,
+          "accuracy_by_lines": 0.0825
+        }
+      }
+    },
+    "test": {
+      "texts": 1341,
+      "texts_new_to_the_model": 1179,
+      "texts_of_unknown_label": 3,
+      "methods": {
+        "Always INFO": {
+          "accuracy": 0.3975,
+          "macro_f1": 0.0569,
+          "accuracy_new_texts": 0.4309,
+          "accuracy_by_lines": 0.8655
+        },
+        "Random Forest, text": {
+          "accuracy": 0.9612,
+          "macro_f1": 0.6843,
+          "accuracy_new_texts": 0.9559,
+          "accuracy_by_lines": 0.4314
+        },
+        "Embedding, text": {
+          "accuracy": 0.9075,
+          "macro_f1": 0.3766,
+          "accuracy_new_texts": 0.9237,
+          "accuracy_by_lines": 0.1272
+        }
+      }
+    }
+  }
+}

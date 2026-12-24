@@ -16,3 +16,4 @@ traces/
 .local-status.json
 .local-ingest.token
 .tools/
+.local-mlflow/

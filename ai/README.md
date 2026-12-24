@@ -1,7 +1,7 @@
 # AI
 Model training, retrieval and agent evaluation are scheduled in ../TASKS.md.
 
-Install the extra packages with `python -m pip install -r ai/requirements.in`. [EXPLORATION.md](EXPLORATION.md) shows what the data looks like and what follows for the models. [FEATURES.md](FEATURES.md) describes the tables that models train on. [ANOMALY.md](ANOMALY.md) compares the first anomaly detectors.
+Install the extra packages with `python -m pip install -r ai/requirements.in`. [EXPLORATION.md](EXPLORATION.md) shows what the data looks like and what follows for the models. [FEATURES.md](FEATURES.md) describes the tables that models train on. [ANOMALY.md](ANOMALY.md) compares the first anomaly detectors. [CLASSIFICATION.md](CLASSIFICATION.md) covers the cause and severity of incidents, [FORECAST.md](FORECAST.md) the prediction of alerts, [SEQUENCES.md](SEQUENCES.md) the data for deep learning and [AUTOENCODER.md](AUTOENCODER.md) and [LSTM.md](LSTM.md) the neural networks. [COMPARISON.md](COMPARISON.md) compares them all, and [MODELS.md](MODELS.md) decides which model may be used.
 
 ## Datasets
 `python -m ai.datasets --download` fetches the seven archives (265 MB) into data/raw, which Git ignores, verifies their published checksums and writes one report each to ai/reports. Archives are read without unpacking them. Use `--only BGL` for a single dataset.

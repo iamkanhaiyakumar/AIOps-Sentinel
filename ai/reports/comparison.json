@@ -1,0 +1,294 @@
+{
+  "anomaly-bgl": {
+    "metric": "f1",
+    "test_rows": 1031,
+    "best_simple_method": "Rule: any FATAL line",
+    "methods": {
+      "Rule: any FATAL line": {
+        "simple": true,
+        "validation": 0.8162,
+        "test": 0.871,
+        "ms_one_row": 0.001,
+        "ms_1000_rows": 0.004,
+        "stored_kb": 0.0
+      },
+      "Rule: never seen in normal training rows": {
+        "simple": true,
+        "validation": 0.204,
+        "test": 0.1921,
+        "ms_one_row": 0.044,
+        "ms_1000_rows": 0.055,
+        "stored_kb": 1551.7,
+        "difference_interval": [
+          -0.7288,
+          -0.6201
+        ],
+        "against_best_simple": "worse"
+      },
+      "Distance from average": {
+        "simple": true,
+        "validation": 0.5802,
+        "test": 0.5327,
+        "ms_one_row": 0.011,
+        "ms_1000_rows": 0.258,
+        "stored_kb": 1.4,
+        "difference_interval": [
+          -0.4466,
+          -0.2431
+        ],
+        "against_best_simple": "worse"
+      },
+      "Isolation Forest": {
+        "simple": false,
+        "validation": 0.7059,
+        "test": 0.593,
+        "ms_one_row": 7.93,
+        "ms_1000_rows": 19.051,
+        "stored_kb": 1191.6,
+        "difference_interval": [
+          -0.377,
+          -0.18
+        ],
+        "against_best_simple": "worse"
+      },
+      "Isolation Forest, normal rows only": {
+        "simple": false,
+        "validation": 0.6818,
+        "test": 0.6087,
+        "ms_one_row": 10.252,
+        "ms_1000_rows": 22.894,
+        "stored_kb": 2674.9,
+        "difference_interval": [
+          -0.3648,
+          -0.1611
+        ],
+        "against_best_simple": "worse"
+      },
+      "Autoencoder": {
+        "simple": false,
+        "validation": 0.6038,
+        "test": 0.6357,
+        "ms_one_row": 0.152,
+        "ms_1000_rows": 1.117,
+        "stored_kb": 49.1,
+        "difference_interval": [
+          -0.3035,
+          -0.1675
+        ],
+        "against_best_simple": "worse"
+      },
+      "Autoencoder, normal rows only": {
+        "simple": false,
+        "validation": 0.7757,
+        "test": 0.7059,
+        "ms_one_row": 0.153,
+        "ms_1000_rows": 1.042,
+        "stored_kb": 49.1,
+        "difference_interval": [
+          -0.2396,
+          -0.0795
+        ],
+        "against_best_simple": "worse"
+      }
+    }
+  },
+  "anomaly-hdfs": {
+    "metric": "f1",
+    "test_rows": 115013,
+    "best_simple_method": "Rule: never seen in normal training rows",
+    "methods": {
+      "Rule: event E20": {
+        "simple": true,
+        "validation": 0.6338,
+        "test": 0.2565,
+        "ms_one_row": 0.001,
+        "ms_1000_rows": 0.005,
+        "stored_kb": 0.0,
+        "difference_interval": [
+          -0.8192,
+          -0.6234
+        ],
+        "against_best_simple": "worse"
+      },
+      "Rule: never seen in normal training rows": {
+        "simple": true,
+        "validation": 0.9996,
+        "test": 0.9776,
+        "ms_one_row": 0.021,
+        "ms_1000_rows": 0.03,
+        "stored_kb": 50.3
+      },
+      "Distance from average": {
+        "simple": true,
+        "validation": 0.9552,
+        "test": 0.8724,
+        "ms_one_row": 0.01,
+        "ms_1000_rows": 0.127,
+        "stored_kb": 0.7,
+        "difference_interval": [
+          -0.1357,
+          -0.077
+        ],
+        "against_best_simple": "worse"
+      },
+      "Isolation Forest": {
+        "simple": false,
+        "validation": 0.8251,
+        "test": 0.521,
+        "ms_one_row": 7.08,
+        "ms_1000_rows": 12.408,
+        "stored_kb": 860.8,
+        "difference_interval": [
+          -0.5065,
+          -0.3995
+        ],
+        "against_best_simple": "worse"
+      },
+      "Isolation Forest, normal rows only": {
+        "simple": false,
+        "validation": 0.4831,
+        "test": 0.1279,
+        "ms_one_row": 8.318,
+        "ms_1000_rows": 22.577,
+        "stored_kb": 1461.4,
+        "difference_interval": [
+          -0.8897,
+          -0.8082
+        ],
+        "against_best_simple": "worse"
+      },
+      "Autoencoder": {
+        "simple": false,
+        "validation": 0.9454,
+        "test": 0.8684,
+        "ms_one_row": 0.275,
+        "ms_1000_rows": 1.182,
+        "stored_kb": 25.5,
+        "difference_interval": [
+          -0.1406,
+          -0.0803
+        ],
+        "against_best_simple": "worse"
+      },
+      "Autoencoder, normal rows only": {
+        "simple": false,
+        "validation": 0.999,
+        "test": 0.9955,
+        "ms_one_row": 0.185,
+        "ms_1000_rows": 1.688,
+        "stored_kb": 19.4,
+        "difference_interval": [
+          0.0039,
+          0.0356
+        ],
+        "against_best_simple": "better"
+      },
+      "Rule: sequence never seen in normal training blocks": {
+        "simple": true,
+        "validation": 0.9683,
+        "test": 0.7883,
+        "ms_one_row": 0.054,
+        "ms_1000_rows": 0.086,
+        "stored_kb": 760.0,
+        "difference_interval": [
+          -0.2192,
+          -0.1593
+        ],
+        "against_best_simple": "worse"
+      },
+      "LSTM next event": {
+        "simple": false,
+        "validation": 0.882,
+        "test": 0.7116,
+        "ms_one_row": 0.679,
+        "ms_1000_rows": 27.027,
+        "stored_kb": 13.2,
+        "difference_interval": [
+          -0.3025,
+          -0.2322
+        ],
+        "against_best_simple": "worse"
+      },
+      "LSTM next event, normal rows only": {
+        "simple": false,
+        "validation": 0.9257,
+        "test": 0.7757,
+        "ms_one_row": 0.861,
+        "ms_1000_rows": 27.297,
+        "stored_kb": 13.2,
+        "difference_interval": [
+          -0.2381,
+          -0.1666
+        ],
+        "against_best_simple": "worse"
+      }
+    }
+  },
+  "next-hour-alert": {
+    "metric": "pr_auc",
+    "test_rows": 1030,
+    "best_simple_method": "Logistic regression",
+    "methods": {
+      "Rule: alert now": {
+        "simple": true,
+        "validation": 0.1464,
+        "test": 0.1415,
+        "ms_one_row": 0.001,
+        "ms_1000_rows": 0.003,
+        "stored_kb": 0.0,
+        "difference_interval": [
+          -0.0939,
+          -0.027
+        ],
+        "against_best_simple": "worse"
+      },
+      "Rule: alerts in the last 24 hours": {
+        "simple": true,
+        "validation": 0.1277,
+        "test": 0.1245,
+        "ms_one_row": 0.001,
+        "ms_1000_rows": 0.003,
+        "stored_kb": 0.0,
+        "difference_interval": [
+          -0.1351,
+          -0.0279
+        ],
+        "against_best_simple": "worse"
+      },
+      "Logistic regression": {
+        "simple": true,
+        "validation": 0.1945,
+        "test": 0.1968,
+        "ms_one_row": 0.336,
+        "ms_1000_rows": 1.331,
+        "stored_kb": 3.8
+      },
+      "XGBoost": {
+        "simple": false,
+        "validation": 0.2434,
+        "test": 0.1932,
+        "ms_one_row": 0.381,
+        "ms_1000_rows": 2.371,
+        "stored_kb": 41.5,
+        "difference_interval": [
+          -0.0352,
+          0.0224
+        ],
+        "against_best_simple": "no clear difference"
+      },
+      "LSTM": {
+        "simple": false,
+        "validation": 0.2006,
+        "test": 0.1875,
+        "ms_one_row": 0.665,
+        "ms_1000_rows": 32.291,
+        "stored_kb": 98.3,
+        "difference_interval": [
+          -0.0525,
+          0.0284
+        ],
+        "against_best_simple": "no clear difference"
+      }
+    }
+  }
+}
