@@ -6,6 +6,9 @@ How the team handles an alert from the first look to the end.
 2. Read the likely cause and open the runbook with that name.
 3. Read the logs of the service around the time of the alert. The suggested cause can be wrong.
 
+## Using an investigation
+Start an investigation at the alert. Agents collect facts from the logs, name the likely root cause and may propose an action. Read what speaks against the cause before you approve. Nothing is changed without an approval, and a change that does not help is undone.
+
 ## When to call for help
 Ask a second person after 15 minutes without a clear cause, or at once if several services fail together or data may be lost. Say what you see, what you tried and what you think.
 

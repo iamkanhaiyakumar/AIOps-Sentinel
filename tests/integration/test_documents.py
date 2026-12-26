@@ -5,8 +5,9 @@ from uuid import uuid4
 
 import pytest
 from conftest import HEADERS, OWNER
-from document_example import WordEmbedder, pdf
+from document_example import WordEmbedder, WordReranker, pdf
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from apps.api import main
 from apps.api.main import create_app
@@ -39,6 +40,7 @@ def build(settings, client, embedder=None):
         app.state.knowledge.index = KnowledgeIndex(
             client, embedder or WordEmbedder(), client.prefix
         )
+    app.state.knowledge.reranker = WordReranker()
     return app
 
 
@@ -66,6 +68,12 @@ def search(client, question="restart the payment gateway", **options):
     return answer.json()["passages"]
 
 
+def ask(client, question):
+    answer = client.post("/api/documents/search", json={"question": question})
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
 def newcomer(app, name="stranger"):
     client = TestClient(app, headers=HEADERS)
     assert client.post("/api/auth/signup", json=OWNER | {"username": name}).status_code == 201
@@ -79,7 +87,8 @@ def test_add_read_and_find(api):
     first, second = search(api, limit=2)
     assert first["title"] == "gateway" and first["heading"] == "Gateway > Restart"
     assert first["content"] == "Restart the payment gateway with care."
-    assert first["score"] > second["score"]
+    assert first["relevance"] > second["relevance"] and first["similarity"] > 0.5
+    assert (first["number"], second["number"]) == (1, 2)
     (row, _) = listed(api)
     assert row["searchable"] and (row["parts"], row["version"]) == (2, 1)
     assert row["updated_by"] == "owner"
@@ -116,9 +125,8 @@ def test_deleted_documents_disappear_at_once(api, monkeypatch):
         # The index has not heard of it yet.
         patch.setattr(knowledge, "update", lambda: 0)
         assert api.delete(f"/api/documents/{number}").status_code == 204
-        assert api.post("/api/documents/search", json={"question": "gateway"}).json() == {
-            "passages": []
-        }
+        found = ask(api, "gateway")
+        assert (found["passages"], found["answer"]) == ([], [])
     assert listed(api) == [] and api.get(f"/api/documents/{number}").status_code == 404
     assert api.delete(f"/api/documents/{number}").status_code == 404
     knowledge.update()
@@ -172,7 +180,7 @@ def test_starter_runbooks_are_added_once(api):
     assert search(api, "own version", limit=1)[0]["content"] == "Our own version."
 
 
-def test_an_outage_only_delays_the_search(api, monkeypatch):
+def test_an_outage_only_delays_the_index(api, monkeypatch):
     knowledge = api.app.state.knowledge
     client = knowledge.index.client
     with monkeypatch.context() as patch:
@@ -181,9 +189,11 @@ def test_an_outage_only_delays_the_search(api, monkeypatch):
         assert listed(api)[0]["searchable"] is False
         with pytest.raises(SearchUnavailable):
             knowledge.update()
-        answer = api.post("/api/documents/search", json={"question": "gateway"})
-        assert answer.status_code == 503
-        assert answer.json() == {"detail": "Knowledge search unavailable"}
+        # Until then, documents are found by their words.
+        found = ask(api, "gateway contact")
+        assert found["methods"] == ["keywords", "reranking"]
+        assert found["passages"][0]["heading"] == "Gateway > Contact"
+        assert found["passages"][0]["similarity"] is None
     assert knowledge.index.client is client
     assert search(api)
 
@@ -272,14 +282,70 @@ def test_the_number_of_documents_is_limited(api):
     store.add("t", "one.md", b"One again", "owner")
 
 
-def test_documents_work_without_search(settings, tmp_path):
+def test_documents_work_without_models(settings, tmp_path):
     values = settings.model_dump() | {"embedder": tmp_path, "qdrant_path": tmp_path / "q"}
     for app in (create_app(settings), create_app(main.Settings(**values))):
         with TestClient(app, headers=HEADERS) as client:
             client.post("/api/auth/signup", json=OWNER | {"username": "u" + uuid4().hex[:8]})
             assert upload(client).status_code == 201
             overview = client.get("/api/documents").json()
-            assert overview["search"] is False and not overview["documents"][0]["searchable"]
-            answer = client.post("/api/documents/search", json={"question": "gateway"})
-            assert answer.status_code == 503
+            assert overview["meaning"] is False and not overview["documents"][0]["searchable"]
+            found = ask(client, "Who is the contact for the gateway?")
+            assert found["methods"] == ["keywords"] and found["answer"] == []
+            assert found["passages"][0]["content"] == "Ask Priya."
+            assert found["passages"][0]["relevant"] is None
         app.state.store.engine.dispose()
+
+
+def test_answers_are_quotes_with_a_source(api):
+    upload(api)
+    upload(
+        api, "queue.md", b"# Queue\n1. Empty the queue slowly. Never delete messages.\n- Tell Omar"
+    )
+    api.app.state.knowledge.update()
+    found = ask(api, "empty the queue slowly")
+    assert found["methods"] == ["keywords", "meaning", "reranking"]
+    first = found["answer"][0]
+    assert first == {"source": 1, "text": "Empty the queue slowly."}
+    for quote in found["answer"]:
+        source = found["passages"][quote["source"] - 1]
+        assert quote["text"] in source["content"] and source["relevant"]
+
+
+def test_no_answer_is_made_up(api):
+    upload(api)
+    api.app.state.knowledge.update()
+    found = ask(api, "sourdough bread baking")
+    assert found["answer"] == [] and not any(p["relevant"] for p in found["passages"])
+
+
+def test_a_failing_reranker_is_left_out(api, monkeypatch):
+    upload(api)
+    api.app.state.knowledge.update()
+
+    def fail(question, passages):
+        raise RuntimeError
+
+    monkeypatch.setattr(api.app.state.knowledge.reranker, "score", fail)
+    found = ask(api, "restart the payment gateway")
+    assert found["methods"] == ["keywords", "meaning"] and found["answer"] == []
+    assert found["passages"][0]["heading"] == "Gateway > Restart"
+
+
+def test_older_documents_get_their_words_later(settings):
+    app = create_app(settings)
+    engine = app.state.store.engine
+    store = DocumentStore(engine)
+    store.add("t", "gateway.md", GATEWAY, "owner")
+    with engine.begin() as db:
+        db.execute(text("DELETE FROM part_terms"))
+        db.execute(text("ALTER TABLE document_parts DROP COLUMN words"))
+    store = DocumentStore(engine)
+    assert store.with_words("t", "payment", 5) == []
+    assert (store.add_terms(), store.add_terms()) == (1, 0)
+    assert len(store.with_words("t", "payment", 5)) == 1
+    assert store.with_words("other", "payment", 5) == []
+    store.delete("t", store.titles("t")[0]["id"])
+    with engine.connect() as db:
+        assert db.scalar(text("SELECT COUNT(*) FROM part_terms")) == 0
+    engine.dispose()

@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
     "strict": true,
+    "paths": {"@/*": ["./*"]},
     "noEmit": true,
     "target": "ES2020",
     "module": "esnext",

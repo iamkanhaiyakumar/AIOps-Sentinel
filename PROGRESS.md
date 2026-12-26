@@ -1,3 +1,29 @@
+# 25 Dec 2026 - Design system
+36/56 verified. Task 36 complete.
+Design: colour tokens for a dark and a light theme, shared components in apps/web/components after the shadcn/ui pattern, and a page that shows them while developing (/design). All screens use them.
+Pages: / introduces the product, the dashboard moved to /overview. Its header links to the sections.
+Checks: a unit test calculates the contrast of the colour pairs in both themes. In a browser with the production build, the way from the start page through a fault, an investigation and an approved repair worked. No sideways scrolling at 375 px, no control without a name, a working skip link and no page errors. No screen reader was tried.
+The test suite without containers gave 309 passed and 29 skipped. The container tests were not repeated, because nothing outside the dashboard changed.
+Open: the role journey (tests/e2e/browser_flow.py) failed once while a build and the test suite were running. It passed in all later runs, also under load, so the cause is not proven. Its wait for the resolved incident was as short as the refresh interval and is longer now.
+
+# 25 Dec 2026 - Agent and retrieval evaluation
+35/56 verified. Task 35 complete.
+Agents: 810 cases were made from 90 recorded incidents with nine kinds of evidence. With high confidence the cause was right in 463 of 463 cases, with medium confidence in 190 of 197. No action ran without an approval, and no order hidden in a log had an effect. The faults are simulated and the rules were written for them, so real incidents will be harder (ai/INVESTIGATIONS.md).
+Search: a quote contained the answer for 21 of 24 questions that were not used to choose the limits, and for 25 of 32 others (ai/RETRIEVAL.md).
+The evaluation found two weaknesses, which were corrected: a tie between two causes was decided silently, and close calls were called certain. The numbers above come from a new draw after the corrections.
+The test suite without containers gave 304 passed and 29 skipped. With PostgreSQL, Redis and Qdrant, the 122 tests of documents, agents and remediation passed. The other container tests were not repeated, because the root cause agent is the only part of the application that changed since their last run.
+
+# 25 Dec 2026 - Agents and approved remediation milestone
+34/56 verified. Tasks 31, 32, 33 and 34 complete.
+31: Questions are searched by words and by meaning, reranked, and answered with quotes that name their source. On 36 questions that were not used to choose the limits, the right runbook was first for 23 of 24 (keywords alone 20, meaning alone 18), and 11 of 12 questions without an answer got none. Runbooks and questions have the same author, so real use will be harder (ai/RETRIEVAL.md).
+32: Two agents look into an alert: one reads the logs, the other the documents. They follow rules, use no language model and send nothing away.
+33: A root cause agent weighs the evidence for and against, and a supervisor decides which agent comes next. A failing agent does not stop the others.
+34: The agents can propose one predefined sandbox action. It runs only after an operator's approval, is checked twice and undone if it did not help.
+With real faults in the demo services, all six causes were named correctly, the right runbook was quoted, and the approved action restored the service. That is one run for each cause, and the rules were written for these faults. An investigation took 1.8 to 5.1 seconds on the development laptop.
+Tests cover isolation, roles, invalid input, texts in logs that give orders, unreachable services, rollback, expiry, interruption, restarts and simultaneous approvals. The test suite without containers gave 290 passed and 29 skipped. With PostgreSQL, Redis, Kafka, Qdrant, Prometheus and Grafana, 294 integration tests passed, and the end-to-end test passed with all six alerts raised 1.0 to 2.7 seconds after their log.
+In an earlier run, one document test and the end-to-end test failed with timeouts while the laptop had 0.3 GB of free memory. Both passed when repeated and in the final run.
+demo/service.py got a way to read the current fault. Its work did not change, so the recorded incident data was kept and not collected again.
+
 # 24 Dec 2026 - Knowledge base milestone
 30/56 verified. Tasks 28, 29 and 30 complete.
 28: Model versions are published with a manifest, selected and rolled back; a changed or damaged version is refused. The dashboard compares recent logs with the training data. In 2000 draws per service the speed check warned in at most 0.3% of the cases without a change, and in at least 95% when work was 25% slower. It misses changes in rare events (ai/DRIFT.md).

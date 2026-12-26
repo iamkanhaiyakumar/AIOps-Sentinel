@@ -32,6 +32,14 @@ def pdf(*pages: str) -> bytes:
     return content
 
 
+class WordReranker:
+    """Judges a passage by the share of the question's words it contains."""
+
+    def score(self, question, passages):
+        wanted = set(re.findall(r"\w+", question.lower()))
+        return [len(wanted & set(re.findall(r"\w+", p.lower()))) / len(wanted) for p in passages]
+
+
 class WordEmbedder:
     """Texts that share words get similar vectors. Fast, and needs no model file."""
 

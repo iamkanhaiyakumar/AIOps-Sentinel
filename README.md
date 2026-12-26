@@ -20,7 +20,7 @@ npm run build
 npm start
 ```
 
-Open http://127.0.0.1:3000 and create a workspace. Choose a fault and select **Simulate fault**. Verify one incident appears. Select **Restore service** and check its resolved status. API explorer at http://127.0.0.1:8765/docs. Keep both services on loopback. Use the admin panel to add viewers or operators.
+Open http://127.0.0.1:3000 and select **Create a workspace**. Choose a fault and select **Simulate fault**. Verify one incident appears. Select **Restore service** and check its resolved status. API explorer at http://127.0.0.1:8765/docs. Keep both services on loopback. Use the admin panel to add viewers or operators.
 
 ### Demo services
 By default latency is simulated. To measure it from three separate local processes, run `.\start-demo.ps1` in its own terminal, then start the API in another one with:
@@ -55,7 +55,15 @@ Similar messages are grouped under **Log patterns**. Select a pattern to see onl
 The dashboard shows an alert under **Live alerts** when a service logs a failure or slow work (500 ms or more, see `LATENCY_MS`). Each one names the likely cause and closes when the service works normally again. Rules decide. A model can add its opinion for comparison; ai/DRIFT.md explains how to publish, select and roll back its versions, and how the dashboard notices that the logs no longer look like the training data.
 
 ### Knowledge base
-Add Markdown, text or PDF files on the dashboard, or start with the runbooks of this project, and search them by meaning. Search needs a model file once: `python -m ai.embedder` makes it from the sentence model all-MiniLM-L6-v2, which must already be in your Hugging Face folder. Then restart the API.
+Add Markdown, text or PDF files on the dashboard, or start with the runbooks of this project, and ask them questions. Answers are quotes with their source. Without further setup, documents are searched by their words. Two model files make the search better:
+
+- `python -m ai.embedder` adds search by meaning. It uses the sentence model all-MiniLM-L6-v2, which must already be in your Hugging Face folder.
+- `python -m ai.reranker --download` adds better order and quoted answers. It downloads 92 MB.
+
+Then restart the API.
+
+### Investigations
+Choose Investigation at an alert and start it. Agents read the logs around the alert and your documents, and show the likely root cause, what supports it, and advice with its source. For an open alert they can propose an action. It runs only after an operator chooses Approve and run; the service is then checked, and the change is undone if it did not help.
 
 ### Log streaming with Kafka
 Run each in its own terminal, with Docker Desktop open:

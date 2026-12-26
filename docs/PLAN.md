@@ -100,14 +100,44 @@ Each workspace has its own documents: Markdown, UTF-8 text or PDF, up to 1 MB, 5
 
 The file name is the title. Uploading the same title replaces the document and raises its version; the same content changes nothing. The original file and older versions are not kept. All roles can read and search, administrators and operators can add, and only administrators can delete. knowledge/runbooks holds eight runbooks for the sandbox, which a workspace can add with one button.
 
-## Search by meaning
+## Search and answers
+A question is searched in two ways. services/keywords.py ranks passages by shared words (BM25) from a word list in the database. Search by meaning uses vectors, described below. Both lists are joined, and a second model, the reranker, reads the best 12 passages and puts them in order. The answer quotes up to three sentences word for word, each with its document, version, heading and page. No language model writes text. If no passage fits well enough, the answer says so and shows only the nearest passages.
+
+Every part can fail alone: without Qdrant the words are still searched, and without the reranker the joined order is shown, but no answer. The response names the methods that were used.
+
 services/embeddings.py turns every passage into a vector and Qdrant finds the nearest ones. The database stays the original and Qdrant is a copy that can be rebuilt. It stores vectors, ids and the workspace id, but no text. Every search is limited to the workspace inside Qdrant, and every hit is read from the database again with the workspace id. A deleted document is therefore gone at once, even if Qdrant is down.
 
-A background thread in the API brings the index up to date after each change and every 30 seconds. An outage of Qdrant only delays this; uploads still work, and search answers 503. A lost collection is built again. Each version of the embedding model has its own collection, because vectors of different models cannot be compared; old collections are not deleted.
+A background thread in the API brings the index up to date after each change and every 30 seconds. An outage of Qdrant only delays this; uploads and the search by words still work. A lost collection is built again. Each version of the embedding model has its own collection, because vectors of different models cannot be compared; old collections are not deleted.
 
-With `start-infra.ps1`, Qdrant runs in a container with a random key from .env, on loopback only and without usage reports. Otherwise the API uses Qdrant's local mode in the folder .local-qdrant. That folder serves one process and is meant for development. Without the model file, documents can be read but not searched. ai/RETRIEVAL.md has the measured quality.
+With `start-infra.ps1`, Qdrant runs in a container with a random key from .env, on loopback only and without usage reports. Otherwise the API uses Qdrant's local mode in the folder .local-qdrant. That folder serves one process and is meant for development. Without the model file, documents are searched by their words only. ai/RETRIEVAL.md has the measured quality.
 
 Questions are sent in the request body, because they can be private and addresses end up in logs.
+
+## Agents
+An operator can start an investigation of an alert. A supervisor (services/supervisor.py) puts four agents to work, built as graphs with LangGraph:
+
+- The investigation agent reads the logs. After each check it decides from its findings what to check next: which logs show the problem, then the logged errors or where the time went, then the request's other logs, then problems of other services. It reports facts with examples and names no root cause of its own.
+- The root cause agent weighs the findings. It names the most likely cause and the service where it probably began, with what supports and what contradicts it. Confidence is high if at least 60% of the logs agree and nothing contradicts, medium if something does, and low without that majority. If the measurements are so close to a limit that slightly different ones would give another cause, that counts as a contradiction. If equally many logs point to two causes, it names both with low confidence. These are rules, not probabilities; ai/INVESTIGATIONS.md measures how often they are right.
+- The knowledge agent asks the documents what to check and how to fix the likely cause. If nothing fits, it asks once more in other words, and otherwise says that it found nothing. Every piece of advice is a quote with its source.
+- The remediation agent may propose one of the predefined actions, but only for an open alert with high or medium confidence.
+
+After each agent the supervisor decides who comes next. If one agent fails, the others still report, and the report says so. Without the database there is no report.
+
+The decisions are rules, not a language model. That costs nothing, keeps logs and documents on the server and makes every report repeatable; the price is that the agents only know the checks written for them. A language model could later take over single decisions without changing the graphs.
+
+The agents can read and propose, never act. Logs can contain text from strangers, so their text is shown but never decides a step. Only the name of an exception, if it is a plain name, becomes part of a question. LangGraph's own tracing service is switched off. Reports are stored per workspace, one for each alert, and deleted with it. All roles can read them. One investigation runs at a time per workspace.
+
+## Approved remediation
+services/remediation.py holds the only actions that exist. Today that is one: restore a sandbox service by ending its simulated fault. Nothing in a log, a document or a request can add another.
+
+1. **Dry run.** The proposal lists what would happen. It checks that a fault is set and changes nothing.
+2. **Approval.** An operator or administrator approves or rejects it. A proposal is valid for 15 minutes and is replaced by a newer one for the same service. Each can be decided once, also with several API processes.
+3. **Action and check.** The action runs under the lock of the service and is skipped if the alert or the fault is over by then. The service has to work normally twice in a row.
+4. **Rollback.** Otherwise the previous setting comes back.
+
+The latest 500 proposals of a workspace stay on record with who decided, when, and the result. The person who started the investigation may also approve, because a workspace can have a single member; the proposal always comes from the agent, the decision always from a person. If the process dies during an action, the record says after two minutes that the outcome is unknown.
+
+The control of the sandbox has to read the injected fault to be able to restore it (services/sandbox.py). That is the hidden answer for the models, so it is never stored with the proposal, logged or shown.
 
 ## Log streaming
 With SENTINEL_KAFKA_SERVERS set, POST /ingest/logs checks each batch and publishes it to the Kafka topic sentinel.logs instead of writing to storage. It answers only after Kafka confirms every entry; otherwise it returns 503 and the sender retries. The workspace is the message key, so each workspace's logs stay in order.
@@ -151,7 +181,13 @@ These items were agreed in the original blueprint. Task numbers refer to TASKS.m
 | Integrations | External connections | 42 |
 | Settings | Users, roles and preferences (members built) | 42 |
 
-The design system uses shadcn/ui on Tailwind.
+The design system follows shadcn/ui on Tailwind: the components are files of this project (apps/web/components/ui), not a library that hides them.
+- Colours are tokens in apps/web/app/style.css, once for the dark and once for the light theme. Screens never use fixed colours. A test calculates the contrast of the pairs in use: 4.5 to 1 for text, 3 to 1 for the edges of controls.
+- A state is always a word with a shape and a colour, so nobody has to tell colours apart.
+- Select fields are those of the browser, because they already work with keyboards, phones and screen readers. Only four small packages were added.
+- Dark is the default. The choice of the light theme is stored in the browser and applied before the first paint.
+- /design shows all components while developing. Like /progress, it does not exist in the production build.
+- / introduces the product, /overview is the dashboard. Its sections become pages of their own in tasks 37 to 42.
 
 ### AI and data
 - Severity prediction and incident classification compare Random Forest with text embeddings (19).

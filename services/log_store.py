@@ -162,6 +162,17 @@ class LogStore:
             ).mappings()
             return [dict(row) | {"attributes": json.loads(row["attributes"])} for row in rows]
 
+    def during(self, tenant: str, start: int, end: int) -> list[dict]:
+        """The newest logs of all services in a period, given in milliseconds."""
+        with self.engine.connect() as db:
+            rows = db.execute(
+                text("""SELECT seq,service,level,message,trace,attributes,at FROM logs
+                    WHERE tenant=:t AND at>=:start AND at<=:end
+                    ORDER BY at DESC, seq DESC LIMIT 1000"""),
+                dict(t=tenant, start=start, end=end),
+            ).mappings()
+            return [dict(row) | {"attributes": json.loads(row["attributes"])} for row in rows]
+
     def recent(self, tenant: str, since: int, limit: int) -> list[dict]:
         """The newest logs of a workspace since a time in milliseconds."""
         with self.engine.connect() as db:

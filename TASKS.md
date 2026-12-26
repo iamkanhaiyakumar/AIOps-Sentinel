@@ -44,15 +44,15 @@
 
 - [x] 29. Document ingestion
 - [x] 30. Qdrant embeddings
-- [ ] 31. Hybrid RAG
-- [ ] 32. Investigation and knowledge agents
-- [ ] 33. Root cause and supervisor
-- [ ] 34. Approved remediation
-- [ ] 35. Agent and retrieval evaluation
+- [x] 31. Hybrid RAG
+- [x] 32. Investigation and knowledge agents
+- [x] 33. Root cause and supervisor
+- [x] 34. Approved remediation
+- [x] 35. Agent and retrieval evaluation
 
 ## 29 Dec — Application
 
-- [ ] 36. Design system
+- [x] 36. Design system
 - [ ] 37. Monitoring and log explorer
 - [ ] 38. Incident management UI
 - [ ] 39. WebSockets

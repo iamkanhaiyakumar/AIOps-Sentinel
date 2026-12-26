@@ -191,6 +191,15 @@ class Monitor:
                 )
             )
 
+    def active_cause(self, tenant: str, service: str) -> str | None:
+        """The fault behind an open incident. Only for the control of the sandbox."""
+        with self.engine.connect() as db:
+            return db.scalar(
+                text("""SELECT cause FROM tenant_incidents JOIN incident_causes ON incident=id
+                    WHERE tenant_incidents.tenant=:t AND service=:s AND resolved IS NULL"""),
+                dict(t=tenant, s=service),
+            )
+
     def labelled_incidents(self, tenant: str, limit: int) -> list[dict]:
         """Incidents with their true cause, newest first, for training and evaluation."""
         with self.engine.connect() as db:

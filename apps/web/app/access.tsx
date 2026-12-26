@@ -1,5 +1,11 @@
 'use client'
 import {useEffect,useState,FormEvent} from 'react'
+import {Brand} from '@/components/brand'
+import {ThemeToggle} from '@/components/theme-toggle'
+import {Button} from '@/components/ui/button'
+import {Field,Input,Select} from '@/components/ui/field'
+import {Card,Meta,Section,Text} from '@/components/ui/section'
+import {Notice} from '@/components/ui/status'
 
 export type User={id:string,username:string,role:'admin'|'operator'|'viewer'}
 
@@ -13,12 +19,14 @@ async function api(path:string, method='GET', body?:object){
  return data
 }
 
+const sections=[['alerts','Alerts'],['incidents','Incidents'],['knowledge','Knowledge base'],['model','Model'],['logs','Logs']]
+
 function Credentials({existing=false}:{existing?:boolean}){
  return <>
-  <label>Username<input required name="username" autoComplete="username" minLength={3} maxLength={48}
-   pattern="[a-zA-Z0-9_.\-]{3,48}" placeholder="3–48 letters, digits, dots, _ or -"/></label>
-  <label>Password<input required type="password" name="password" autoComplete={existing?'current-password':'new-password'}
-   minLength={12} maxLength={128} placeholder="At least 12 characters"/></label>
+  <Field label="Username"><Input required name="username" autoComplete="username" minLength={3} maxLength={48}
+   pattern="[a-zA-Z0-9_.\-]{3,48}" placeholder="3–48 letters, digits, dots, _ or -"/></Field>
+  <Field label="Password"><Input required type="password" name="password" autoComplete={existing?'current-password':'new-password'}
+   minLength={12} maxLength={128} placeholder="At least 12 characters"/></Field>
  </>
 }
 
@@ -27,6 +35,8 @@ export function Access({children}:{children:(user:User)=>React.ReactNode}){
  const [signup,setSignup]=useState(false)
  const [error,setError]=useState('')
  const [busy,setBusy]=useState(false)
+ // The start page links to /overview?new for people without an account.
+ useEffect(()=>setSignup(new URLSearchParams(location.search).has('new')),[])
  useEffect(()=>{
   let active=true
   async function refresh(){
@@ -50,26 +60,35 @@ export function Access({children}:{children:(user:User)=>React.ReactNode}){
  }
  if(user===undefined)return <main className="p-10">Checking session…</main>
  if(!user)return <main className="mx-auto max-w-md px-5 pt-[12vh]">
-  <section className="space-y-6">
-   <span>◆ AIOps Sentinel</span>
+  <a href="/"><Brand/></a>
+  <Card className="mt-6 space-y-6">
    <h1 className="text-3xl font-semibold">{signup?'Create workspace':'Sign in'}</h1>
-   <p>{signup?'Your new workspace starts empty. You will be its administrator.':'Use your workspace account to monitor services and incidents.'}</p>
+   <Text>{signup?'Your new workspace starts empty. You will be its administrator.':'Use your workspace account to monitor services and incidents.'}</Text>
    <form key={String(signup)} className="space-y-5" onSubmit={submit}>
     <Credentials existing={!signup}/>
-    {error&&<p role="alert" className="warn">{error}</p>}
-    <button className="primary" disabled={busy}>{signup?'Create workspace':'Sign in'}</button>
+    {error&&<Notice>{error}</Notice>}
+    <Button type="submit" variant="primary" className="w-full" disabled={busy}>{signup?'Create workspace':'Sign in'}</Button>
    </form>
-   <button disabled={busy} onClick={()=>{setSignup(!signup);setError('')}}>{signup?'Back to sign in':'Create a new workspace'}</button>
-  </section>
+   <Button className="w-full" disabled={busy} onClick={()=>{setSignup(!signup);setError('')}}>{signup?'Back to sign in':'Create a new workspace'}</Button>
+  </Card>
  </main>
  return <div key={user.id}>
-  <nav className="max-w-6xl mx-auto flex gap-4 items-center px-5 pt-5 flex-wrap">
-   <b>{user.username}</b><span>{user.role}</span>
-   <button className="ml-auto w-auto" onClick={logout}>Sign out</button>
-   {error&&<p role="alert">{error}</p>}
-  </nav>
-  {children(user)}
-  {user.role==='admin'&&<Members/>}
+  <a href="#main" className="sr-only z-20 rounded bg-card p-3 focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to content</a>
+  <header className="z-10 border-b bg-background md:sticky md:top-0">
+   <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-5 py-3">
+    <a href="/overview"><Brand/></a>
+    <nav aria-label="Sections" className="order-last flex w-full gap-5 overflow-x-auto text-sm md:order-none md:w-auto">
+     {sections.map(([id,name])=><a key={id} href={'#'+id} className="whitespace-nowrap py-1 text-muted-foreground hover:text-foreground">{name}</a>)}</nav>
+    <div className="ml-auto flex items-center gap-2">
+     <span className="hidden max-w-40 truncate sm:inline">{user.username}</span><Meta>{user.role}</Meta>
+     <ThemeToggle/><Button size="small" onClick={logout}>Sign out</Button></div>
+   </div>
+  </header>
+  <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-5 pb-20 focus-visible:ring-0">
+   {error&&<Notice className="mt-4">{error}</Notice>}
+   {children(user)}
+   {user.role==='admin'&&<Members/>}
+  </main>
  </div>
 }
 
@@ -90,20 +109,16 @@ function Members(){
   if(await update('','POST',Object.fromEntries(new FormData(form))))form.reset()
  }
  const options=<><option value="viewer">Viewer</option><option value="operator">Operator</option></>
- return <aside className="max-w-6xl mx-auto px-5 pb-16">
-  <h2 className="text-xl font-semibold mb-4">Workspace members</h2>
-  <section>
-   <p>Viewers can read incidents. Operators can also simulate faults and restore services.</p>
-   {rows.map(row=><div key={row.id} className="flex items-center justify-between border-b border-slate-700 py-3">
-    {row.username}
-    {row.role==='admin'?<span>Admin</span>:<select aria-label={'Role for '+row.username} value={row.role} disabled={busy}
-     onChange={e=>update('/'+row.id,'PATCH',{role:e.target.value})}>{options}</select>}
-   </div>)}
-   <form onSubmit={add} className="grid md:grid-cols-4 gap-4 items-end mt-6">
-    <Credentials/><label>Role<select name="role">{options}</select></label>
-    <button className="primary" disabled={busy}>Add member</button>
-   </form>
-   {error&&<p role="alert" className="warn">{error}</p>}
-  </section>
- </aside>
+ return <Section title="Workspace members" description="Viewers can read incidents. Operators can also simulate faults, approve actions and restore services.">
+  {rows.map(row=><div key={row.id} className="flex items-center justify-between gap-3 border-b py-3">
+   <span className="min-w-0 break-words">{row.username}</span>
+   {row.role==='admin'?<Meta>admin</Meta>:<Select className="w-auto" aria-label={'Role for '+row.username} value={row.role} disabled={busy}
+    onChange={e=>update('/'+row.id,'PATCH',{role:e.target.value})}>{options}</Select>}
+  </div>)}
+  <form onSubmit={add} className="mt-6 grid items-end gap-4 md:grid-cols-4">
+   <Credentials/><Field label="Role"><Select name="role">{options}</Select></Field>
+   <Button type="submit" variant="primary" disabled={busy}>Add member</Button>
+  </form>
+  {error&&<Notice className="mt-4">{error}</Notice>}
+ </Section>
 }

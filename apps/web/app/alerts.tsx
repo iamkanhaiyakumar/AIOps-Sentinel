@@ -1,5 +1,9 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
+import {Button} from '@/components/ui/button'
+import {Meta,Row,Section,Text} from '@/components/ui/section'
+import {Notice,Status} from '@/components/ui/status'
+import {Investigation} from './investigation'
 
 type Alert={id:number,service:string,symptom:'errors'|'latency',cause:string|null,reason:string,
  observed_cause:string|null,observed_confidence:number|null,count:number,first_at:number,last_at:number,
@@ -13,6 +17,7 @@ export function Alerts({manage}:{manage:boolean}){
  const [error,setError]=useState(false)
  const [notice,setNotice]=useState('')
  const [busy,setBusy]=useState(false)
+ const [shown,setShown]=useState<number>()
  const version=useRef(0)
  async function load(){
   const id=++version.current
@@ -39,25 +44,24 @@ export function Alerts({manage}:{manage:boolean}){
   return ()=>{clearInterval(timer);version.current++}
  },[])
  const open=alerts?.filter(a=>!a.resolved).length??0
- return <>
-  <h2 className="text-xl font-semibold mt-10 mb-4">Live alerts <small aria-live="polite"> · {open} open</small></h2>
-  <section aria-label="Live alerts">
-   <p className="mb-3">Found in the logs of your services. An alert closes when the service works normally again.</p>
-   {error&&<p role="alert" className="warn">Alerts unavailable. Retrying…</p>}
-   {notice&&<p role="alert" className="warn">{notice}</p>}
-   {alerts&&!alerts.length&&<p>No alerts yet.</p>}
-   {alerts?.map(a=><article key={a.id} className="flex flex-wrap gap-x-4 gap-y-2 py-3 items-center border-b border-slate-800">
-    <small>{new Date(a.first_at).toLocaleTimeString()}</small><b>{a.service}</b>
-    <span className={a.resolved?'':'warn'}>{a.symptom==='errors'?'Requests failing':'Slow work'}</span>
-    <p>Likely cause: {named(a.cause)}</p>
-    <small>{a.reason} · {a.count} {a.count===1?'log':'logs'}</small>
-    {a.observed_cause&&<small title="For observation only. It does not decide anything.">Model says: {named(a.observed_cause)} ({Math.round((a.observed_confidence??0)*100)}%)</small>}
-    <span className={'ml-auto '+(a.resolved?'':'warn')}>{a.resolved?(a.resolved_by?'Closed by '+a.resolved_by:'Recovered')
-     :a.acknowledged_by?'Seen by '+a.acknowledged_by:'Open'}</span>
-    {manage&&!a.resolved&&<div className="flex gap-2">
-     {!a.acknowledged&&<button className="w-auto" disabled={busy} aria-label={`Acknowledge alert for ${a.service}`} onClick={()=>act(a,'acknowledge')}>Acknowledge</button>}
-     <button className="w-auto" disabled={busy} aria-label={`Close alert for ${a.service}`} onClick={()=>act(a,'resolve')}>Close</button></div>}
-   </article>)}
-  </section>
- </>
+ return <Section id="alerts" title="Live alerts" meta={`${open} open`}
+  description="Found in the logs of your services. An alert closes when the service works normally again.">
+  {error&&<Notice className="mb-3">Alerts unavailable. Retrying…</Notice>}
+  {notice&&<Notice className="mb-3">{notice}</Notice>}
+  {alerts&&!alerts.length&&<Text>No alerts yet.</Text>}
+  {alerts?.map(a=><Row key={a.id}>
+   <Meta>{new Date(a.first_at).toLocaleTimeString()}</Meta><b>{a.service}</b>
+   <span>{a.symptom==='errors'?'Requests failing':'Slow work'}</span>
+   <Text>Likely cause: {named(a.cause)}</Text>
+   <Meta>{a.reason} · {a.count} {a.count===1?'log':'logs'}</Meta>
+   {a.observed_cause&&<Meta title="For observation only. It does not decide anything.">Model says: {named(a.observed_cause)} ({Math.round((a.observed_confidence??0)*100)}%)</Meta>}
+   <Status className="ml-auto" tone={a.resolved?'success':a.acknowledged_by?'warning':'destructive'}>{a.resolved?(a.resolved_by?'Closed by '+a.resolved_by:'Recovered')
+    :a.acknowledged_by?'Seen by '+a.acknowledged_by:'Open'}</Status>
+   <div className="flex basis-full flex-wrap gap-2">
+    <Button size="small" aria-expanded={shown===a.id} aria-label={`Investigation of ${a.service}`} onClick={()=>setShown(shown===a.id?undefined:a.id)}>Investigation</Button>
+    {manage&&!a.resolved&&<>{!a.acknowledged&&<Button size="small" disabled={busy} aria-label={`Acknowledge alert for ${a.service}`} onClick={()=>act(a,'acknowledge')}>Acknowledge</Button>}
+     <Button size="small" disabled={busy} aria-label={`Close alert for ${a.service}`} onClick={()=>act(a,'resolve')}>Close</Button></>}</div>
+   {shown===a.id&&<Investigation alert={a.id} until={a.last_at} manage={manage}/>}
+  </Row>)}
+ </Section>
 }

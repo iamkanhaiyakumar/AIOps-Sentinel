@@ -77,8 +77,8 @@ stages:
       size: 3076
     - path: demo/service.py
       hash: md5
-      md5: b78260e3d8816bead8a9108eb239bfef
-      size: 6000
+      md5: a2eaf4fb66b26a78b802e5f0f2ce7761
+      size: 6237
     - path: services/faults.py
       hash: md5
       md5: 7f9d4cadd965f3f8191df8bd2c76a509

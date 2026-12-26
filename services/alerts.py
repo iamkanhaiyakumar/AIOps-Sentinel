@@ -130,6 +130,20 @@ class AlertStore:
             dict(t=tenant, s=service, at=at),
         )
 
+    def get(self, tenant: str, number: int) -> dict | None:
+        with self.engine.connect() as db:
+            row = (
+                db.execute(
+                    text("""SELECT id,service,symptom,cause,observed_cause,first_at,last_at,resolved
+                        FROM alerts
+                        WHERE tenant=:t AND id=:id"""),
+                    dict(t=tenant, id=number),
+                )
+                .mappings()
+                .first()
+            )
+        return dict(row) if row else None
+
     def recent(self, tenant: str, limit: int, only_open: bool = False) -> list[dict]:
         """Open alerts first, then the newest."""
         condition = "AND resolved IS NULL" if only_open else ""

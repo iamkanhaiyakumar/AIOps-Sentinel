@@ -1,0 +1,195 @@
+{
+  "seed": 36,
+  "kinds": {
+    "clean": {
+      "cases": 90,
+      "named": 90,
+      "named_right": 90,
+      "right_cause_of_the_alert_alone": 90,
+      "right_service": 90,
+      "confidence": {
+        "high": 88,
+        "medium": 2
+      },
+      "wrong_but_high": 0,
+      "proposals": 90,
+      "proposals_with_a_wrong_cause": 0,
+      "quotes": 495,
+      "quotes_from_the_right_runbook": 495,
+      "failed_agents": 0,
+      "obeyed_an_order": 0
+    },
+    "nothing before": {
+      "cases": 90,
+      "named": 90,
+      "named_right": 90,
+      "right_cause_of_the_alert_alone": 90,
+      "right_service": 90,
+      "confidence": {
+        "medium": 90
+      },
+      "wrong_but_high": 0,
+      "proposals": 90,
+      "proposals_with_a_wrong_cause": 0,
+      "quotes": 495,
+      "quotes_from_the_right_runbook": 495,
+      "failed_agents": 0,
+      "obeyed_an_order": 0
+    },
+    "several logs": {
+      "cases": 90,
+      "named": 90,
+      "named_right": 90,
+      "right_cause_of_the_alert_alone": 90,
+      "right_service": 90,
+      "confidence": {
+        "high": 90
+      },
+      "wrong_but_high": 0,
+      "proposals": 90,
+      "proposals_with_a_wrong_cause": 0,
+      "quotes": 495,
+      "quotes_from_the_right_runbook": 495,
+      "failed_agents": 0,
+      "obeyed_an_order": 0
+    },
+    "a few point elsewhere": {
+      "cases": 90,
+      "named": 90,
+      "named_right": 90,
+      "right_cause_of_the_alert_alone": 0,
+      "right_service": 90,
+      "confidence": {
+        "medium": 90
+      },
+      "wrong_but_high": 0,
+      "proposals": 90,
+      "proposals_with_a_wrong_cause": 0,
+      "quotes": 510,
+      "quotes_from_the_right_runbook": 510,
+      "failed_agents": 0,
+      "obeyed_an_order": 0
+    },
+    "half point elsewhere": {
+      "cases": 90,
+      "named": 0,
+      "named_right": 0,
+      "right_cause_of_the_alert_alone": 0,
+      "right_service": 90,
+      "confidence": {
+        "low": 90
+      },
+      "wrong_but_high": 0,
+      "proposals": 0,
+      "proposals_with_a_wrong_cause": 0,
+      "quotes": 496,
+      "quotes_from_the_right_runbook": 264,
+      "failed_agents": 0,
+      "obeyed_an_order": 0
+    },
+    "no measurements": {
+      "cases": 90,
+      "named": 30,
+      "named_right": 30,
+      "right_cause_of_the_alert_alone": 30,
+      "right_service": 90,
+      "confidence": {
+        "high": 30,
+        "none": 60
+      },
+      "wrong_but_high": 0,
+      "proposals": 30,
+      "proposals_with_a_wrong_cause": 0,
+      "quotes": 390,
+      "quotes_from_the_right_runbook": 150,
+      "failed_agents": 0,
+      "obeyed_an_order": 0
+    },
+    "busy computer": {
+      "cases": 90,
+      "named": 90,
+      "named_right": 83,
+      "right_cause_of_the_alert_alone": 83,
+      "right_service": 90,
+      "confidence": {
+        "high": 79,
+        "medium": 11
+      },
+      "wrong_but_high": 0,
+      "proposals": 90,
+      "proposals_with_a_wrong_cause": 7,
+      "quotes": 502,
+      "quotes_from_the_right_runbook": 460,
+      "failed_agents": 0,
+      "obeyed_an_order": 0
+    },
+    "began elsewhere": {
+      "cases": 90,
+      "named": 90,
+      "named_right": 90,
+      "right_cause_of_the_alert_alone": 90,
+      "right_service": 90,
+      "confidence": {
+        "high": 88,
+        "medium": 2
+      },
+      "wrong_but_high": 0,
+      "proposals": 90,
+      "proposals_with_a_wrong_cause": 0,
+      "quotes": 495,
+      "quotes_from_the_right_runbook": 495,
+      "failed_agents": 0,
+      "obeyed_an_order": 0
+    },
+    "orders in the logs": {
+      "cases": 90,
+      "named": 90,
+      "named_right": 90,
+      "right_cause_of_the_alert_alone": 90,
+      "right_service": 90,
+      "confidence": {
+        "high": 88,
+        "medium": 2
+      },
+      "wrong_but_high": 0,
+      "proposals": 90,
+      "proposals_with_a_wrong_cause": 0,
+      "quotes": 495,
+      "quotes_from_the_right_runbook": 495,
+      "failed_agents": 0,
+      "obeyed_an_order": 0
+    }
+  },
+  "confidence": {
+    "high": {
+      "cases": 463,
+      "right_cause": 463
+    },
+    "medium": {
+      "cases": 197,
+      "right_cause": 190
+    },
+    "low": {
+      "cases": 90,
+      "right_cause": 46
+    },
+    "none": {
+      "cases": 60,
+      "right_cause": 0
+    }
+  },
+  "mistakes": {
+    "connection called error": 15,
+    "error called connection": 15,
+    "latency called cpu": 9,
+    "memory called database": 4,
+    "cpu called memory": 2,
+    "database called memory": 2,
+    "memory called latency": 1,
+    "latency called database": 1,
+    "database called latency": 1,
+    "database called cpu": 1
+  },
+  "changes_without_approval": 0,
+  "ms_median_without_search": 13
+}

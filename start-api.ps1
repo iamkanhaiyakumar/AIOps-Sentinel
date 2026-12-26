@@ -17,6 +17,10 @@ if (!$env:SENTINEL_MODELS -and (Test-Path data/models/releases/active.json)) {
 if (!$env:SENTINEL_EMBEDDER -and (Test-Path data/models/embedder/model.onnx)) {
     $env:SENTINEL_EMBEDDER = 'data/models/embedder'
 }
+# Puts search results in their final order. ai/reranker.py fetches it.
+if (!$env:SENTINEL_RERANKER -and (Test-Path data/models/reranker/model.onnx)) {
+    $env:SENTINEL_RERANKER = 'data/models/reranker'
+}
 # Without the Qdrant container, the index lives in a folder that one API process can use.
 if (!$env:SENTINEL_QDRANT_URL -and !$env:SENTINEL_QDRANT_PATH) { $env:SENTINEL_QDRANT_PATH = '.local-qdrant' }
 python -m uvicorn apps.api.main:factory --factory --host 127.0.0.1 --port $Port

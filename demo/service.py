@@ -136,6 +136,12 @@ def create_service(
             return JSONResponse({"service": name, "status": "failed"}, status_code=failure.status)
         return {"service": name, "status": "completed"}
 
+    @app.get("/fault")
+    def current_fault(workspace: Workspace):
+        """For the sandbox control only, which has to know what it changes."""
+        with guard:
+            return {"service": name, "fault": faults.get(workspace)}
+
     @app.put("/fault")
     def fault(body: FaultChange, workspace: Workspace):
         with guard:

@@ -32,14 +32,16 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from services import drift
+from services.agents import InvestigationAgent, KnowledgeAgent
 from services.alerts import AlertStore
-from services.demo_client import DemoClient, DemoUnavailable, Measurement, parse_urls
+from services.demo_client import DemoClient, DemoUnavailable, parse_urls
 from services.document_text import DocumentError
 from services.documents import DocumentStore, TooManyDocuments
-from services.embeddings import Embedder
-from services.faults import FAILING_FAULTS, SLOW_FAULTS, FaultChange
+from services.embeddings import Embedder, Reranker
+from services.faults import FaultChange
 from services.inference import Analyst, Verdict
-from services.knowledge import Knowledge, KnowledgeIndex, SearchUnavailable, connect
+from services.investigations import Investigations
+from services.knowledge import Knowledge, KnowledgeIndex, connect
 from services.locks import ProcessLocks, RedisLocks
 from services.log_events import Attributes, Level, LogEntry, Service, TraceId
 from services.log_store import PAGE, LogStore
@@ -47,6 +49,9 @@ from services.log_stream import TOPIC, LogPublisher, StreamUnavailable
 from services.logs import configure_logging, log_requests, logger
 from services.monitor import SERVICES, Monitor
 from services.releases import Releases, load_active
+from services.remediation import NotOpen, Remediations
+from services.sandbox import Sandbox
+from services.supervisor import RemediationAgent, Supervisor
 from services.telemetry import (
     export_logs_from_env,
     metrics_from_env,
@@ -69,6 +74,7 @@ class Settings(BaseModel):
     ingest_token: SecretStr | None = Field(default=None, min_length=32)
     models: Path | None = None
     embedder: Path | None = None
+    reranker: Path | None = None
     # A server, or a folder for a single local process.
     qdrant_url: str | None = None
     qdrant_key: SecretStr | None = None
@@ -138,7 +144,7 @@ def answer(verdict: Verdict, analyst: Analyst) -> dict:
 
 
 def knowledge_index(settings: Settings) -> KnowledgeIndex | None:
-    """Search is optional: without it, documents are stored but can only be read."""
+    """Search by meaning is optional. Without it, documents are found by their words."""
     if not settings.embedder or not (settings.qdrant_url or settings.qdrant_path):
         return None
     key = settings.qdrant_key
@@ -154,6 +160,17 @@ def knowledge_index(settings: Settings) -> KnowledgeIndex | None:
         )
         return None
     return KnowledgeIndex(client, embedder, settings.qdrant_name)
+
+
+def reranking_model(settings: Settings) -> Reranker | None:
+    if not settings.reranker:
+        return None
+    try:
+        return Reranker(settings.reranker)
+    except OSError as exc:
+        reason = type(exc).__name__
+        logger.warning("reranking unavailable", extra={"fields": {"error": reason}})
+        return None
 
 
 def create_app(
@@ -178,7 +195,7 @@ def create_app(
     api.state.alerts = alerts
     logs = LogStore(store.engine, observe=alerts.observe)
     documents = DocumentStore(store.engine)
-    knowledge = Knowledge(documents, knowledge_index(settings))
+    knowledge = Knowledge(documents, knowledge_index(settings), reranking_model(settings))
     api.state.knowledge = knowledge
     api.state.store = store
     api.state.logs = logs
@@ -191,6 +208,13 @@ def create_app(
     locks = RedisLocks(redis.get_secret_value()) if redis else ProcessLocks()
     api.state.locks = locks
     demo = DemoClient(settings.demo_urls, tracing=tracing) if settings.demo_urls else None
+    sandbox = Sandbox(store, locks, demo)
+    remediations = Remediations(store.engine, alerts, sandbox)
+    api.state.remediations = remediations
+    supervisor = Supervisor(
+        InvestigationAgent(logs, analyst), KnowledgeAgent(knowledge), RemediationAgent(remediations)
+    )
+    investigations = Investigations(store.engine, alerts, supervisor)
     tracer = (tracing or trace.NoOpTracerProvider()).get_tracer("sentinel.api")
 
     @api.middleware("http")
@@ -228,10 +252,9 @@ def create_app(
         logger.error("kafka unavailable", extra={"fields": {"stage": str(exc)}})
         return JSONResponse({"detail": "Log stream unavailable"}, status_code=503)
 
-    @api.exception_handler(SearchUnavailable)
-    async def search_down(request, exc):
-        logger.error("knowledge search failed", extra={"fields": {"error": str(exc)}})
-        return JSONResponse({"detail": "Knowledge search unavailable"}, status_code=503)
+    @api.exception_handler(NotOpen)
+    async def not_open(request, exc):
+        return JSONResponse({"detail": "The proposal is no longer open"}, status_code=409)
 
     @api.exception_handler(DemoUnavailable)
     async def demo_down(request, exc):
@@ -336,20 +359,11 @@ def create_app(
             # Not which fault: traces may be used to train models.
             attributes={"sentinel.service": service, "sentinel.fault": bool(body.kind)},
         ) as span:
-            # Fault, probe and record belong together: a slow probe must not reopen a service
-            # that someone has restored in the meantime.
-            with locks.hold(f"{tenant}:{service}"):
+            with sandbox.hold(tenant, service):
                 if body.kind and store.has_other_incident(tenant, service, body.kind):
                     raise HTTPException(409, "Restore the service before changing the fault")
-                if demo:
-                    demo.set_fault(service, tenant, body.kind)
-                    measured = demo.probe(service, tenant)
-                else:
-                    measured = Measurement(
-                        SLOW_FAULTS.get(body.kind, SERVICES[service]),
-                        failed=body.kind in FAILING_FAULTS,
-                    )
-                store.sample(service, measured.latency, tenant, measured.failed, body.kind)
+                sandbox.set(tenant, service, body.kind)
+                measured = sandbox.measure(tenant, service, body.kind)
             span.set_attribute("sentinel.latency_ms", measured.latency)
         return overview(user)
 
@@ -437,6 +451,46 @@ def create_app(
         if not alerts.resolve(user["tenant"], number, user["username"]):
             raise HTTPException(404, "No open alert")
 
+    @api.post("/api/alerts/{number}/investigation")
+    def investigate(number: RowId, user=Depends(operator)):
+        """Let the agents look into an alert. They may propose an action but never run one."""
+        tenant = user["tenant"]
+        # One at a time per workspace: an investigation keeps a processor busy for a moment.
+        with locks.hold(f"{tenant}:investigation"):
+            report = investigations.run(tenant, number, user["username"])
+        if not report:
+            raise HTTPException(404, "Alert unavailable")
+        return report | {"remediation": remediations.of_alert(tenant, number)}
+
+    @api.get("/api/alerts/{number}/investigation")
+    def investigation(number: RowId, user=Depends(current)):
+        report = investigations.get(user["tenant"], number)
+        if not report:
+            raise HTTPException(404, "Not investigated")
+        return report | {"remediation": remediations.of_alert(user["tenant"], number)}
+
+    @api.get("/api/remediations")
+    def list_remediations(user=Depends(current)):
+        return {"remediations": remediations.recent(user["tenant"])}
+
+    def decided(proposal: dict | None) -> dict:
+        if not proposal:
+            raise HTTPException(404, "Proposal unavailable")
+        return proposal
+
+    @api.post("/api/remediations/{number}/approve")
+    def approve(number: RowId, user=Depends(operator)):
+        """The approval of a person. Only this runs an action."""
+        with tracer.start_as_current_span("remediation.run") as span:
+            done = decided(remediations.approve(user["tenant"], number, user["username"]))
+            span.set_attribute("sentinel.service", done["service"])
+            span.set_attribute("sentinel.remediation", done["status"])
+        return done
+
+    @api.post("/api/remediations/{number}/reject")
+    def reject(number: RowId, user=Depends(operator)):
+        return decided(remediations.reject(user["tenant"], number, user["username"]))
+
     @api.get("/api/documents")
     def list_documents(user=Depends(current)):
         return knowledge.overview(user["tenant"])
@@ -466,7 +520,7 @@ def create_app(
     # A question can be private, so it is not part of the address.
     @api.post("/api/documents/search")
     def search_documents(body: Question, user=Depends(current)):
-        return {"passages": knowledge.search(user["tenant"], body.question, body.limit)}
+        return knowledge.search(user["tenant"], body.question, body.limit)
 
     @api.get("/api/documents/{number}")
     def read_document(number: RowId, user=Depends(current)):
@@ -528,6 +582,7 @@ def factory():
                 "demo_urls": parse_urls(demo_urls) if demo_urls else None,
                 "models": os.getenv("SENTINEL_MODELS") or None,
                 "embedder": os.getenv("SENTINEL_EMBEDDER") or None,
+                "reranker": os.getenv("SENTINEL_RERANKER") or None,
                 "qdrant_url": os.getenv("SENTINEL_QDRANT_URL") or None,
                 "qdrant_key": os.getenv("SENTINEL_QDRANT_KEY") or None,
                 "qdrant_path": os.getenv("SENTINEL_QDRANT_PATH") or None,

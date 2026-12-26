@@ -2,13 +2,15 @@
 
 import hashlib
 import time
+from collections import Counter
 from pathlib import Path
 from uuid import uuid4
 
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from sqlalchemy.engine import Connection, Engine
 
 from services.document_text import read, split, title_of
+from services.keywords import QUESTION_WORDS, rank, terms
 from services.schema import schema_change
 
 DOCUMENTS = 200
@@ -43,8 +45,19 @@ class DocumentStore:
                     id TEXT PRIMARY KEY, tenant TEXT NOT NULL,
                     document BIGINT NOT NULL REFERENCES documents(id),
                     position INTEGER NOT NULL, heading TEXT NOT NULL, page INTEGER,
-                    content TEXT NOT NULL, UNIQUE(document,position))""")
+                    content TEXT NOT NULL, words INTEGER, UNIQUE(document,position))""")
             )
+            # Documents from before the keyword search get their terms from add_terms().
+            columns = {column["name"] for column in inspect(db).get_columns("document_parts")}
+            if "words" not in columns:
+                db.execute(text("ALTER TABLE document_parts ADD COLUMN words INTEGER"))
+            db.execute(
+                text("""CREATE TABLE IF NOT EXISTS part_terms(
+                    tenant TEXT NOT NULL, term TEXT NOT NULL, part TEXT NOT NULL
+                    REFERENCES document_parts(id), count INTEGER NOT NULL,
+                    PRIMARY KEY(tenant,term,part))""")
+            )
+            db.execute(text("CREATE INDEX IF NOT EXISTS terms_by_part ON part_terms(part)"))
 
     def _lock(self, db: Connection, tenant: str) -> None:
         """One change of a workspace's documents at a time."""
@@ -82,7 +95,7 @@ class DocumentStore:
                 return {"id": known["id"], "title": title, "changed": False}
             if known:
                 number = known["id"]
-                db.execute(text("DELETE FROM document_parts WHERE document=:id"), dict(id=number))
+                self._drop_parts(db, tenant, number)
                 db.execute(
                     text("""UPDATE documents SET format=:kind, checksum=:sum, version=version+1,
                         updated=:now, updated_by=:user, indexed=NULL WHERE id=:id"""),
@@ -117,7 +130,73 @@ class DocumentStore:
                     for position, part in enumerate(parts)
                 ],
             )
+            self._store_terms(db, tenant, number, title)
         return {"id": number, "title": title, "changed": True}
+
+    def _drop_parts(self, db: Connection, tenant: str, number: int) -> None:
+        values = dict(t=tenant, id=number)
+        db.execute(
+            text("""DELETE FROM part_terms WHERE part IN (
+                SELECT id FROM document_parts WHERE tenant=:t AND document=:id)"""),
+            values,
+        )
+        db.execute(text("DELETE FROM document_parts WHERE tenant=:t AND document=:id"), values)
+
+    def _store_terms(self, db: Connection, tenant: str, number: int, title: str) -> None:
+        """Note which words occur in each part, including its title and headings."""
+        parts = db.execute(
+            text("""SELECT id,heading,content FROM document_parts
+                WHERE tenant=:t AND document=:id AND words IS NULL"""),
+            dict(t=tenant, id=number),
+        ).all()
+        for part, heading, content in parts:
+            counts = Counter(terms(f"{title} {heading} {content}"))
+            if counts:
+                db.execute(
+                    text("INSERT INTO part_terms(tenant,term,part,count) VALUES(:t,:term,:p,:n)"),
+                    [dict(t=tenant, term=term, p=part, n=n) for term, n in counts.items()],
+                )
+            db.execute(
+                text("UPDATE document_parts SET words=:n WHERE id=:p"),
+                dict(n=counts.total(), p=part),
+            )
+
+    def add_terms(self) -> int:
+        """Prepare documents that were stored before the keyword search existed."""
+        with self.engine.connect() as db:
+            rows = db.execute(
+                text("""SELECT DISTINCT d.id,d.tenant FROM documents d
+                    JOIN document_parts p ON p.document=d.id WHERE words IS NULL""")
+            ).all()
+        for number, tenant in rows:
+            with self.engine.begin() as db:
+                self._lock(db, tenant)
+                title = db.scalar(
+                    text("SELECT title FROM documents WHERE id=:id AND deleted IS NULL"),
+                    dict(id=number),
+                )
+                if title is not None:
+                    self._store_terms(db, tenant, number, title)
+        return len(rows)
+
+    def with_words(self, tenant: str, question: str, limit: int) -> list[str]:
+        """Parts that share words with the question, best first."""
+        wanted = list(dict.fromkeys(terms(question)))[:QUESTION_WORDS]
+        if not wanted:
+            return []
+        values = {"t": tenant} | {f"w{i}": term for i, term in enumerate(wanted)}
+        places = ",".join(f":w{i}" for i in range(len(wanted)))
+        with self.engine.connect() as db:
+            size, average = db.execute(
+                text("SELECT COUNT(*),AVG(words) FROM document_parts WHERE tenant=:t"), values
+            ).one()
+            found = db.execute(
+                text(f"""SELECT part,term,count,words FROM part_terms
+                    JOIN document_parts p ON p.id=part
+                    WHERE part_terms.tenant=:t AND term IN ({places})"""),  # noqa: S608
+                values,
+            ).all()
+        return rank(found, size, float(average or 1), limit)
 
     def add_starters(self, tenant: str, user: str) -> int:
         """Add the runbooks of this project. Titles that exist already are left alone."""
@@ -169,10 +248,7 @@ class DocumentStore:
                     WHERE tenant=:t AND id=:id AND deleted IS NULL"""),
                 dict(t=tenant, id=number, now=round(time.time() * 1000)),
             ).rowcount
-            db.execute(
-                text("DELETE FROM document_parts WHERE tenant=:t AND document=:id"),
-                dict(t=tenant, id=number),
-            )
+            self._drop_parts(db, tenant, number)
             return found == 1
 
     def passages(self, tenant: str, ids: list[str]) -> dict[str, dict]:
