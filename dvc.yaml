@@ -42,6 +42,7 @@ stages:
       - data/processed/bgl.parquet
       - data/raw/loghub/BGL.zip
       - services/log_parser.py
+      - services/inference.py
     outs:
       - data/models/incident-cause.joblib
       - ai/reports/classification.json:
@@ -131,4 +132,25 @@ stages:
       - ai/reports/comparison.json:
           cache: false
       - ai/reports/comparison.png:
+          cache: false
+  export:
+    cmd: python -m ai.export
+    deps:
+      - ai/export.py
+      - services/inference.py
+      - data/models/incident-cause.joblib
+      - data/processed/incidents.jsonl
+    outs:
+      - data/models/incident-cause.json
+  drift:
+    cmd: python -m ai.drift
+    deps:
+      - ai/drift.py
+      - ai/reports/features.json
+      - data/processed/bgl.parquet
+      - data/processed/hdfs.parquet
+      - data/processed/incidents.jsonl
+      - services/drift.py
+    outs:
+      - ai/reports/drift.json:
           cache: false

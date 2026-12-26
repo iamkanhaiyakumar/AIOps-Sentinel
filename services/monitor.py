@@ -61,6 +61,9 @@ class Monitor:
                     text("""ALTER TABLE tenant_incidents
                         ADD COLUMN symptom TEXT NOT NULL DEFAULT 'latency'""")
                 )
+            # Finds the logs of an incident. Older incidents only know the second.
+            if "opened_ms" not in columns:
+                db.execute(text("ALTER TABLE tenant_incidents ADD COLUMN opened_ms BIGINT"))
 
     def create_user(self, username: str, password: str, tenant: str, role: str) -> None:
         hashed = passwords.hash(password)
@@ -140,18 +143,22 @@ class Monitor:
         cause: str | None = None,
     ) -> None:
         """Record one measurement. `cause` is the injected fault, known only to the simulator."""
+        now = time.time()
         values = dict(
             t=tenant,
             s=service,
             ms=latency,
-            now=int(time.time()),
+            now=int(now),
+            ms_now=round(now * 1000),
             symptom="errors" if failed else "latency",
         )
         with self.engine.begin() as db:
             if failed or latency >= self.threshold:
                 opened = db.scalar(
-                    text("""INSERT INTO tenant_incidents(tenant,service,latency,opened,symptom)
-                        VALUES(:t,:s,:ms,:now,:symptom) ON CONFLICT DO NOTHING RETURNING id"""),
+                    text("""INSERT INTO tenant_incidents
+                        (tenant,service,latency,opened,symptom,opened_ms)
+                        VALUES(:t,:s,:ms,:now,:symptom,:ms_now)
+                        ON CONFLICT DO NOTHING RETURNING id"""),
                     values,
                 )
                 if opened and cause:
@@ -184,6 +191,15 @@ class Monitor:
                 )
             )
 
+    def active_cause(self, tenant: str, service: str) -> str | None:
+        """The fault behind an open incident. Only for the control of the sandbox."""
+        with self.engine.connect() as db:
+            return db.scalar(
+                text("""SELECT cause FROM tenant_incidents JOIN incident_causes ON incident=id
+                    WHERE tenant_incidents.tenant=:t AND service=:s AND resolved IS NULL"""),
+                dict(t=tenant, s=service),
+            )
+
     def labelled_incidents(self, tenant: str, limit: int) -> list[dict]:
         """Incidents with their true cause, newest first, for training and evaluation."""
         with self.engine.connect() as db:
@@ -196,6 +212,21 @@ class Monitor:
                     dict(t=tenant, limit=limit),
                 ).mappings()
             ]
+
+    def incident(self, tenant: str, number: int) -> dict | None:
+        """One incident of a workspace. Never its true cause."""
+        with self.engine.connect() as db:
+            row = (
+                db.execute(
+                    text("""SELECT id,service,symptom,latency,opened,resolved,
+                        COALESCE(opened_ms,opened*1000+999) AS opened_ms
+                        FROM tenant_incidents WHERE tenant=:t AND id=:id"""),
+                    dict(t=tenant, id=number),
+                )
+                .mappings()
+                .first()
+            )
+            return dict(row) if row else None
 
     def snapshot(self, tenant: str) -> dict:
         with self.engine.connect() as db:

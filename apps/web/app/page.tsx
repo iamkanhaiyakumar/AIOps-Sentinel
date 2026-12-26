@@ -1,87 +1,49 @@
-'use client'
-import {useState,useEffect,useRef} from 'react'
+import type {Metadata} from 'next'
+import {Brand} from '@/components/brand'
+import {ThemeToggle} from '@/components/theme-toggle'
+import {Button} from '@/components/ui/button'
+import {Card,Text} from '@/components/ui/section'
+import {Status} from '@/components/ui/status'
 
-import {Access,User} from './access'
-import {Logs} from './logs'
+export const metadata:Metadata={title:{absolute:'AIOps Sentinel · From alert to cause to repair'}}
 
-type Service={name:string,latency:number,fault:boolean}
-type Overview={threshold:number,source:'measured'|'simulated',services:Service[],incidents:{
- id:number,service:string,symptom:'latency'|'errors',latency:number,opened:number,resolved:number|null
-}[]}
-const faults=[['latency','Slow responses'],['cpu','High CPU'],['memory','High memory'],
- ['database','Slow database'],['connection','Connection failure'],['error','Application error']]
-export default function Page(){
- return <Access>{user=><Dashboard user={user}/>}</Access>
-}
-function Dashboard({user}:{user:User}){
- const [data,setData]=useState<Overview>()
- const [busy,setBusy]=useState(false)
- const [error,setError]=useState(false)
- const [notice,setNotice]=useState('')
- const [chosen,setChosen]=useState<Record<string,string>>({})
- const version=useRef(0)
- async function sync(service?:Service){
-  const id=++version.current
-  if(service){setBusy(true);setNotice('')}
-  try{
-   const res=service?await fetch('/api/simulation/'+service.name,{
-    method:'PUT',headers:{'X-Sentinel':'1','Content-Type':'application/json'},body:JSON.stringify({fault:service.fault?false:chosen[service.name]??'latency'})
-   }):await fetch('/api/overview',{cache:'no-store'})
-   if(service&&res.status===502){
-    setNotice((await res.json()).detail+'. No measurement was recorded.')
-    return
-   }
-   if(service&&res.status===409){
-    setNotice((await res.json()).detail+'.')
-    return
-   }
-   if(!res.ok)throw Error()
-   const snapshot=await res.json()
-   if(id===version.current){setData(snapshot);setError(false)}
-  }catch{if(id===version.current)setError(true)}
-  finally{if(service)setBusy(false)}
- }
- useEffect(()=>{
-  if(busy)return
-  sync()
-  const timer=setInterval(()=>sync(),5000)
-  return ()=>clearInterval(timer)
- },[busy])
- const count=data?.services.filter(s=>s.fault).length??0
- return <main className="max-w-6xl mx-auto px-5 pb-16">
-  <header className="flex items-center gap-3 py-6 border-b border-slate-800">
-   <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden><rect width="34" height="34" rx="10" fill="#64edd0"/><path d="M4 18H11L15 8L20 26L24 18H30" stroke="#08151b" strokeWidth="2.6" fill="none"/></svg>
-   <strong className="text-lg">AIOps Sentinel</strong><small className="ml-auto">LOCAL SANDBOX</small>
-  </header>
-  <h1 className="mt-12 text-4xl tracking-tight font-semibold">Service overview</h1>
-  {error&&<p role="alert" className="warn">API unavailable. Data may be stale. Retrying…</p>}
-  {notice&&<p role="alert" className="warn">{notice}</p>}
-  {!data&&!error&&<p>Connecting…</p>}
-  {data&&<>
-   <p className="mt-3 mb-8">{data.source==='measured'?'Latency measured from demo services':'Simulated latency'} · Alert at {data.threshold} ms · Refreshes every 5 seconds</p>
-   <div className="grid sm:grid-cols-3 gap-4">
-    {data.services.map(s=><section key={s.name}>
-     <div className="flex justify-between flex-wrap gap-2"><b>{s.name}</b><span className={s.fault?'warn':''}>● {s.fault?'Degraded':'Healthy'}</span></div>
-     <div className="text-4xl my-6 tabular-nums">{s.latency} <small>ms</small></div>
-     <div className="bg-slate-700 rounded mb-6"><div className="h-1.5 rounded" style={{width:Math.min(100,s.latency/data.threshold*100)+'%',background:s.fault?'#ff9778':'#64edd0'}}/></div>
-     {user.role!=='viewer'&&<>
-      {!s.fault&&<label className="mb-3">Fault<select aria-label={'Fault for '+s.name} disabled={busy||error}
-       value={chosen[s.name]??'latency'} onChange={e=>setChosen({...chosen,[s.name]:e.target.value})}>
-       {faults.map(([kind,label])=><option key={kind} value={kind}>{label}</option>)}</select></label>}
-      <button disabled={busy||error} onClick={()=>sync(s)}>{s.fault?'Restore service':'Simulate fault'}</button>
-     </>}
-    </section>)}
+const steps=[
+ ['Notice','Every log is judged as it arrives. Failures and slow work open one alert per problem, not a hundred.'],
+ ['Explain','Agents read the logs around the alert and name the most likely cause, with what supports it and what speaks against it.'],
+ ['Advise','Answers are quotes from your own runbooks, each with its source. If the documents have no answer, it says so.'],
+ ['Repair','An agent may propose an action. It runs only after a person approves it, and is undone if it did not help.'],
+]
+
+export default function Landing(){
+ return <div className="mx-auto max-w-6xl px-5 pb-20">
+  <header className="flex flex-wrap items-center gap-3 border-b py-5"><Brand/>
+   <div className="ml-auto flex items-center gap-2"><ThemeToggle/><Button asChild size="small" className="hidden sm:inline-flex"><a href="/overview">Sign in</a></Button></div></header>
+  <main>
+   <div className="grid items-center gap-10 py-14 md:grid-cols-2 md:py-20">
+    <div>
+     <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">From alert to cause to repair</h1>
+     <Text className="mt-5 text-lg">AIOps Sentinel watches the logs of your services, explains what went wrong and changes nothing without your approval.</Text>
+     <div className="mt-8 flex flex-wrap gap-3">
+      <Button asChild variant="primary"><a href="/overview?new">Create a workspace</a></Button>
+      <Button asChild><a href="/overview">Sign in</a></Button></div>
+    </div>
+    <figure>
+     <Card className="space-y-3">
+      <div className="flex flex-wrap justify-between gap-2"><b>Users</b><Status tone="destructive">Slow work</Status></div>
+      <p className="font-semibold">The most likely cause is a slow database in Users.</p>
+      <Text>Work took 1951 ms, compared with 83 ms before. Of this, 1900 ms were spent in the database.</Text>
+      <Text>“A scan of a large table suggests a missing index.” <small className="font-mono text-meta">slow-database · What to check</small></Text>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-3"><span>Proposed action: Restore service</span><Status tone="warning">Waiting for approval</Status></div>
+     </Card>
+     <figcaption className="mt-2 text-meta text-muted-foreground">Shortened example of a report, from a simulated fault</figcaption>
+    </figure>
    </div>
-   <h2 className="text-xl font-semibold mt-10 mb-4">Incidents <small aria-live="polite"> · {count} open</small></h2>
-   <section>
-   {!data.incidents.length&&<p>No incidents yet. Simulate a fault above to open one.</p>}
-   {data.incidents.map(i=><article key={i.id} className="flex flex-wrap gap-4 py-3 items-center border-b border-slate-800">
-    <small>INC-{String(i.id).padStart(3,'0')}</small><b>{i.service}</b>
-    <p>{i.symptom==='errors'?'Requests failing':'High latency'} · {i.latency} ms</p><small>{new Date(i.opened*1000).toLocaleString()}</small>
-    <span className={'ml-auto '+(i.resolved?'':'warn')}>{i.resolved?'Resolved':'Open'}</span>
-   </article>)}
-   </section>
-   <Logs/>
-  </>}
- </main>
+   <h2 className="text-2xl font-semibold">What happens when a service fails</h2>
+   <ol className="mt-6 grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
+    {steps.map(([name,text])=><li key={name} className="border-t-2 border-primary pt-4"><h3 className="font-semibold">{name}</h3><Text className="mt-2">{text}</Text></li>)}
+   </ol>
+   <h2 className="mt-14 text-2xl font-semibold">Good to know</h2>
+   <Text className="mt-3 max-w-3xl">This is a sandbox. The services and their faults are simulated, and it runs on your own computer. The agents follow rules and use no language model, so logs and documents stay on the server.</Text>
+  </main>
+ </div>
 }

@@ -1,17 +1,55 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-body{background:radial-gradient(ellipse at 80% 0%,#103035,transparent 50%),#080f19;color:#f2f6fa;min-height:100vh;font-family:Arial,sans-serif}
-section{background:#101c2a;border:1px solid #24364a;border-radius:16px;padding:24px}
-p,small{color:#a2b4c8}
-small,span{font:13px monospace}
-span{color:#64edd0}
-.warn{color:#ff9778}
-button{background:#1b3042;border:1px solid #344859;border-radius:8px;padding:10px;width:100%;font-size:14px}
-button:hover{border-color:#64edd0}
-button:disabled{opacity:.5}
-label{display:block;color:#b9cbd8;font-size:14px}input,select{display:block;background:#081622;border:1px solid #344859;color:white;border-radius:8px;padding:10px;max-width:100%}label input,label select{width:100%;margin-top:6px}button.primary{background:#64edd0;color:#08151b;font-weight:bold}button.w-auto{width:auto}
-code{font:13px monospace;color:#f2f6fa;overflow-wrap:anywhere}
-.pattern{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;text-align:left;margin-top:8px}
-.pattern.selected{border-color:#64edd0}
-button.link{width:auto;padding:4px 10px;margin-left:8px}
+
+/* Design tokens, as red green blue. Components use only these colours, never fixed ones.
+   tests/unit/test_design_tokens.py checks the contrast of every pair in both themes. */
+:root{
+ color-scheme:dark;
+ --background:8 15 25;
+ --glow:16 48 53;
+ --foreground:242 246 250;
+ --card:16 28 42;
+ --muted:27 48 66;
+ --muted-foreground:162 180 200;
+ --border:36 54 74;
+ --input:98 122 145;
+ --ring:100 237 208;
+ --primary:100 237 208;
+ --primary-foreground:8 21 27;
+ --secondary:27 48 66;
+ --secondary-foreground:242 246 250;
+ --success:100 237 208;
+ --warning:245 196 104;
+ --destructive:255 151 120;
+}
+[data-theme=light]{
+ color-scheme:light;
+ --background:243 246 249;
+ --glow:214 238 233;
+ --foreground:15 28 40;
+ --card:255 255 255;
+ --muted:232 238 243;
+ --muted-foreground:73 89 105;
+ --border:211 220 229;
+ --input:115 132 149;
+ --ring:11 108 92;
+ --primary:11 108 92;
+ --primary-foreground:255 255 255;
+ --secondary:232 238 243;
+ --secondary-foreground:15 28 40;
+ --success:11 108 92;
+ --warning:133 77 0;
+ --destructive:173 46 20;
+}
+
+@layer base{
+ *{@apply border-border}
+ body{
+  @apply bg-background text-foreground font-sans min-h-screen;
+  background-image:radial-gradient(ellipse at 80% 0%,rgb(var(--glow)),transparent 50%);
+ }
+ /* One visible focus ring for everything that takes the keyboard. */
+ :focus-visible{@apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background rounded}
+ @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+}

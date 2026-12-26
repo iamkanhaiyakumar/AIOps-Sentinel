@@ -1,0 +1,186 @@
+{
+  "embedder": "minilm-30cb9aac45bc",
+  "reranker": "reranker-ef14e332eabb",
+  "limits": {
+    "reranker": 0.01,
+    "similarity": 0.35
+  },
+  "passages": 49,
+  "passages_cut_by_the_model": 0,
+  "first": {
+    "with_answer": 32,
+    "without_answer": 12,
+    "keywords": {
+      "recall_at_1": 0.875,
+      "recall_at_3": 0.906,
+      "mean_reciprocal_rank": 0.895
+    },
+    "meaning": {
+      "recall_at_1": 0.906,
+      "recall_at_3": 1.0,
+      "mean_reciprocal_rank": 0.953
+    },
+    "joined": {
+      "recall_at_1": 0.906,
+      "recall_at_3": 1.0,
+      "mean_reciprocal_rank": 0.953
+    },
+    "reranked": {
+      "recall_at_1": 0.969,
+      "recall_at_3": 1.0,
+      "mean_reciprocal_rank": 0.984
+    },
+    "quotes_the_right_runbook": 29,
+    "first_passage_has_the_answer": 26,
+    "answered_correctly": 25,
+    "quotes": 48,
+    "quotes_from_the_right_runbook": 40,
+    "silent_without_answer": 12,
+    "search_ms_median": 488,
+    "search_ms_slowest": 1168,
+    "misses": [
+      {
+        "question": "Why is the page taking forever to load?",
+        "keywords": 1,
+        "meaning": 1,
+        "joined": 1,
+        "reranked": 1,
+        "relevance": 0.001,
+        "answer": [
+          "Users report that pages load slowly or time out."
+        ]
+      },
+      {
+        "question": "What duration is normal for the Users service?",
+        "keywords": 1,
+        "meaning": 1,
+        "joined": 1,
+        "reranked": 1,
+        "relevance": 0.303,
+        "answer": [
+          "The duration is far above normal, while cpu_ms, database_ms and memory_mb stay low."
+        ]
+      },
+      {
+        "question": "The processor is at 100 percent",
+        "keywords": 1,
+        "meaning": 1,
+        "joined": 1,
+        "reranked": 1,
+        "relevance": 0.0,
+        "answer": [
+          "Processor use on the host is high, and other services on it can become slow too."
+        ]
+      },
+      {
+        "question": "How do I find the function that burns processor time?",
+        "keywords": 1,
+        "meaning": 1,
+        "joined": 1,
+        "reranked": 1,
+        "relevance": 0.002,
+        "answer": [
+          "cpu_ms falls back to a few milliseconds and the duration returns to normal."
+        ]
+      },
+      {
+        "question": "Only some inputs crash the service",
+        "keywords": 1,
+        "meaning": 2,
+        "joined": 1,
+        "reranked": 2,
+        "relevance": 0.002,
+        "answer": [
+          "The service cannot reach something it depends on."
+        ]
+      },
+      {
+        "question": "When should I wake up a colleague?",
+        "keywords": 999,
+        "meaning": 1,
+        "joined": 1,
+        "reranked": 1,
+        "relevance": 0.0,
+        "answer": []
+      },
+      {
+        "question": "Can a viewer upload a runbook?",
+        "keywords": 1,
+        "meaning": 1,
+        "joined": 1,
+        "reranked": 1,
+        "relevance": 0.001,
+        "answer": []
+      }
+    ]
+  },
+  "second": {
+    "with_answer": 24,
+    "without_answer": 12,
+    "keywords": {
+      "recall_at_1": 0.833,
+      "recall_at_3": 0.958,
+      "mean_reciprocal_rank": 0.889
+    },
+    "meaning": {
+      "recall_at_1": 0.75,
+      "recall_at_3": 0.958,
+      "mean_reciprocal_rank": 0.851
+    },
+    "joined": {
+      "recall_at_1": 0.833,
+      "recall_at_3": 0.958,
+      "mean_reciprocal_rank": 0.896
+    },
+    "reranked": {
+      "recall_at_1": 0.958,
+      "recall_at_3": 0.958,
+      "mean_reciprocal_rank": 0.967
+    },
+    "quotes_the_right_runbook": 23,
+    "first_passage_has_the_answer": 21,
+    "answered_correctly": 21,
+    "quotes": 47,
+    "quotes_from_the_right_runbook": 40,
+    "silent_without_answer": 11,
+    "search_ms_median": 438,
+    "search_ms_slowest": 694,
+    "misses": [
+      {
+        "question": "Our threads wait on a mutex and nobody knows why",
+        "keywords": 999,
+        "meaning": 1,
+        "joined": 6,
+        "reranked": 1,
+        "relevance": 0.0,
+        "answer": []
+      },
+      {
+        "question": "What if every service is slow at the same time?",
+        "keywords": 3,
+        "meaning": 4,
+        "joined": 3,
+        "reranked": 1,
+        "relevance": 0.977,
+        "answer": [
+          "If most of the time is in neither, the service was waiting.",
+          "Check whether one service or all of them are slow.",
+          "Several services that share the database become slow together."
+        ]
+      },
+      {
+        "question": "Bad input makes requests fail with status 500",
+        "keywords": 1,
+        "meaning": 1,
+        "joined": 1,
+        "reranked": 1,
+        "relevance": 0.995,
+        "answer": [
+          "Requests end with status 500.",
+          "Requests end with status 500 Internal Server Error, usually faster than normal.",
+          "Requests fail quickly with status 503."
+        ]
+      }
+    ]
+  }
+}

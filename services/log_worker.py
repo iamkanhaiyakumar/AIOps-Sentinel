@@ -7,10 +7,13 @@ import threading
 from datetime import datetime
 from pathlib import Path
 
+from services.alerts import AlertStore
+from services.inference import Analyst
 from services.log_store import LogStore
 from services.log_stream import TOPIC, LogWorker
 from services.logs import configure_logging
 from services.monitor import Monitor
+from services.releases import load_active
 from services.telemetry import export_logs_from_env
 
 
@@ -31,15 +34,19 @@ def main() -> None:
     configure_logging("log-worker")
     export_logs_from_env("log-worker")
     log = logging.getLogger("sentinel.stream")
+    # The same limit and model as the API, so an alert does not depend on the way a log took.
+    release, problem = load_active(Path(p) if (p := os.getenv("SENTINEL_MODELS")) else None)
+    if problem:
+        log.warning("cause model unavailable", extra={"fields": {"error": problem}})
+    analyst = Analyst(int(os.getenv("LATENCY_MS", "500")), release.model if release else None)
     # Monitor creates the accounts table that LogStore checks workspaces against.
     monitor = Monitor(
         Path(os.getenv("SENTINEL_DB", "sentinel.db")),
-        500,
+        analyst.threshold,
         os.getenv("SENTINEL_DATABASE_URL") or None,
     )
-    worker = LogWorker(
-        servers, LogStore(monitor.engine), os.getenv("SENTINEL_KAFKA_TOPIC") or TOPIC
-    )
+    store = LogStore(monitor.engine, observe=AlertStore(monitor.engine, analyst).observe)
+    worker = LogWorker(servers, store, os.getenv("SENTINEL_KAFKA_TOPIC") or TOPIC)
     try:
         if options.replay_since:
             added = worker.replay(options.replay_since)

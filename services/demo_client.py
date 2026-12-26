@@ -5,6 +5,7 @@ import httpx
 from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
 from opentelemetry.sdk.trace import TracerProvider
 
+from services.faults import FaultChange
 from services.monitor import SERVICES
 
 
@@ -48,6 +49,14 @@ class DemoClient:
         response = self._send("PUT", service, "/fault", tenant, json={"fault": fault or False})
         if not response.is_success:
             raise DemoUnavailable(service)
+
+    def fault(self, service: str, tenant: str) -> str | None:
+        """The fault that is set now."""
+        response = self._send("GET", service, "/fault", tenant)
+        try:
+            return FaultChange.model_validate({"fault": response.json()["fault"] or False}).kind
+        except (KeyError, TypeError, ValueError) as exc:
+            raise DemoUnavailable(service) from exc
 
     def probe(self, service: str, tenant: str) -> Measurement:
         """Time one unit of work. Work that the service reports as failed is a measurement too."""

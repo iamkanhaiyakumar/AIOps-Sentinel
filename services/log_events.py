@@ -9,6 +9,19 @@ Level = Literal["debug", "info", "warning", "error", "critical"]
 TraceId = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
 
 
+Attributes = Annotated[
+    dict[
+        Annotated[str, Field(max_length=64)],
+        bool
+        | int
+        | Annotated[float, Field(allow_inf_nan=False)]
+        | Annotated[str, Field(max_length=500)]
+        | None,
+    ],
+    Field(max_length=20),
+]
+
+
 class LogEntry(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str = Field(pattern=r"^[0-9a-f]{32}$")
@@ -18,14 +31,7 @@ class LogEntry(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
     time: AwareDatetime
     trace_id: TraceId | None = None
-    attributes: dict[
-        Annotated[str, Field(max_length=64)],
-        bool
-        | int
-        | Annotated[float, Field(allow_inf_nan=False)]
-        | Annotated[str, Field(max_length=500)]
-        | None,
-    ] = Field(default={}, max_length=20)
+    attributes: Attributes = {}
 
     @field_validator("message")
     @classmethod

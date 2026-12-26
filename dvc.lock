@@ -77,8 +77,8 @@ stages:
       size: 3076
     - path: demo/service.py
       hash: md5
-      md5: b78260e3d8816bead8a9108eb239bfef
-      size: 6000
+      md5: a2eaf4fb66b26a78b802e5f0f2ce7761
+      size: 6237
     - path: services/faults.py
       hash: md5
       md5: 7f9d4cadd965f3f8191df8bd2c76a509
@@ -93,8 +93,8 @@ stages:
     deps:
     - path: ai/classify.py
       hash: md5
-      md5: a89987aaa6509fe1f78c2cd8bf04ddd5
-      size: 8890
+      md5: 88c8893e85d70f640ecb4f473bfa5bd0
+      size: 8689
     - path: data/processed/bgl.parquet
       hash: md5
       md5: b2b83aada87012b35ff63d4f7179c42a
@@ -107,6 +107,10 @@ stages:
       hash: md5
       md5: 4452953c470f2d95fcb32d5f6e733f7a
       size: 57489019
+    - path: services/inference.py
+      hash: md5
+      md5: cc739fd9d3c81f4dd5d076c66d2eba2a
+      size: 7398
     - path: services/log_parser.py
       hash: md5
       md5: 46dbd5b2553ac62c0bd43277f80018ac
@@ -360,3 +364,59 @@ stages:
       hash: md5
       md5: f924f8adb562b40d5773c2058f6a869c
       size: 88891
+  export:
+    cmd: python -m ai.export
+    deps:
+    - path: ai/export.py
+      hash: md5
+      md5: 8285e8a18bf135498b5575878e0d78a5
+      size: 2566
+    - path: data/models/incident-cause.joblib
+      hash: md5
+      md5: 1c1105aad0896462be05d956f6653539
+      size: 539475
+    - path: data/processed/incidents.jsonl
+      hash: md5
+      md5: 2e4996c66dce23c47a1be0d4cc4842d3
+      size: 125108
+    - path: services/inference.py
+      hash: md5
+      md5: cc739fd9d3c81f4dd5d076c66d2eba2a
+      size: 7398
+    outs:
+    - path: data/models/incident-cause.json
+      hash: md5
+      md5: 181b9584b4e558f17148fa4d3c5a9b77
+      size: 252747
+  drift:
+    cmd: python -m ai.drift
+    deps:
+    - path: ai/drift.py
+      hash: md5
+      md5: fbbf4e86efab213ab2e9dfe7788d9f9b
+      size: 3366
+    - path: ai/reports/features.json
+      hash: md5
+      md5: f3163070a5fcececd0e782178278a438
+      size: 7714
+    - path: data/processed/bgl.parquet
+      hash: md5
+      md5: b2b83aada87012b35ff63d4f7179c42a
+      size: 240581
+    - path: data/processed/hdfs.parquet
+      hash: md5
+      md5: 0c6e6d006c121e12ea15172ed49e9016
+      size: 10790865
+    - path: data/processed/incidents.jsonl
+      hash: md5
+      md5: 2e4996c66dce23c47a1be0d4cc4842d3
+      size: 125108
+    - path: services/drift.py
+      hash: md5
+      md5: 46e433f7f26eec0175a26b233df78010
+      size: 4556
+    outs:
+    - path: ai/reports/drift.json
+      hash: md5
+      md5: 7daf105ba48956ed2df0d4715d7e32aa
+      size: 1445

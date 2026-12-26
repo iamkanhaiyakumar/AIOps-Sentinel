@@ -1,0 +1,626 @@
+[
+ {
+  "set": "first",
+  "question": "Why is the page taking forever to load?",
+  "runbook": "slow-responses",
+  "answers": [
+   "Waiting for a lock",
+   "Too few workers",
+   "Retries that hide",
+   "longest span"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "Requests are slow but the processor and the database look idle",
+  "runbook": "slow-responses",
+  "answers": [
+   "the service was waiting",
+   "Waiting for a lock",
+   "neither the processor",
+   "stay low"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "Where did the time go if the service was only waiting?",
+  "runbook": "slow-responses",
+  "answers": [
+   "longest span",
+   "Waiting for a lock",
+   "the service was waiting"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "What duration is normal for the Users service?",
+  "runbook": "slow-responses",
+  "answers": [
+   "83 ms in Users"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "The processor is at 100 percent",
+  "runbook": "high-cpu",
+  "answers": [
+   "busy function",
+   "limit the expensive request",
+   "roll back the last deployment",
+   "processor is busy",
+   "endless or very long loop"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "How do I find the function that burns processor time?",
+  "runbook": "high-cpu",
+  "answers": [
+   "Take a profile"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "Load went up right after we shipped a new release",
+  "runbook": "high-cpu",
+  "answers": [
+   "roll back the last deployment",
+   "recent deployment"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "cpu_ms is almost as large as duration_ms",
+  "runbook": "high-cpu",
+  "answers": [
+   "A share above a tenth",
+   "Compare cpu_ms with duration_ms"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "The process gets killed by the operating system",
+  "runbook": "high-memory",
+  "answers": [
+   "operating system can stop the process",
+   "is killed and starts again"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "RAM keeps growing all day",
+  "runbook": "high-memory",
+  "answers": [
+   "Growth with time suggests a leak",
+   "memory grows with",
+   "A leak",
+   "grows steadily"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "Should I restart a leaking service right away?",
+  "runbook": "high-memory",
+  "answers": [
+   "take a memory dump first"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "Our cache never stops growing",
+  "runbook": "high-memory",
+  "answers": [
+   "A cache without a limit",
+   "set limits for caches"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "Queries take ages",
+  "runbook": "slow-database",
+  "answers": [
+   "longest running queries",
+   "plan of the slow query",
+   "missing index",
+   "long transaction"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "How can I tell that a missing index is the problem?",
+  "runbook": "slow-database",
+  "answers": [
+   "suggests a missing index",
+   "plan of the slow query"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "A transaction is blocking everyone else",
+  "runbook": "slow-database",
+  "answers": [
+   "end the blocking transaction",
+   "long transaction that holds locks"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "May I delete old rows to speed things up?",
+  "runbook": "slow-database",
+  "answers": [
+   "Never delete data"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "ConnectionRefusedError",
+  "runbook": "connection-failure",
+  "answers": [
+   "Refused means",
+   "ConnectionRefusedError"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "The service cannot reach its dependency",
+  "runbook": "connection-failure",
+  "answers": [
+   "dependency is running",
+   "start the dependency again",
+   "dependency stopped",
+   "cannot reach something"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "What does status 503 mean here?",
+  "runbook": "connection-failure",
+  "answers": [
+   "503"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "Could an expired certificate cause this?",
+  "runbook": "connection-failure",
+  "answers": [
+   "expired certificate",
+   "certificate or DNS name changed or expired"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "We see many 500 errors",
+  "runbook": "application-errors",
+  "answers": [
+   "500",
+   "first error of this kind",
+   "roll back the deployment"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "ValueError in the logs",
+  "runbook": "application-errors",
+  "answers": [
+   "ValueError",
+   "first error of this kind",
+   "read the traceback"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "Only some inputs crash the service",
+  "runbook": "application-errors",
+  "answers": [
+   "only those with certain input",
+   "Input that nobody expected",
+   "reject the harmful input"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "How do I read the traceback of one failed request?",
+  "runbook": "application-errors",
+  "answers": [
+   "Follow the trace id"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "Who is allowed to close an alert?",
+  "runbook": "alert-handling",
+  "answers": [
+   "Operators and administrators can acknowledge and close"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "When should I wake up a colleague?",
+  "runbook": "alert-handling",
+  "answers": [
+   "Ask a second person"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "What do we write after an outage?",
+  "runbook": "alert-handling",
+  "answers": [
+   "Write down what happened"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "Can a viewer upload a runbook?",
+  "runbook": "alert-handling",
+  "answers": [
+   "Viewers can read",
+   "add documents"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "New logs do not show up on the dashboard",
+  "runbook": "platform-operations",
+  "answers": [
+   "log worker",
+   "logs wait in Kafka",
+   "Start it with start-worker",
+   "same ingestion token"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "How do I load yesterday's logs again?",
+  "runbook": "platform-operations",
+  "answers": [
+   "-ReplaySince"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "Grafana is empty",
+  "runbook": "platform-operations",
+  "answers": [
+   "-Monitoring"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "Go back to the previous model version",
+  "runbook": "platform-operations",
+  "answers": [
+   "rollback"
+  ]
+ },
+ {
+  "set": "first",
+  "question": "How do I bake sourdough bread?",
+  "runbook": null
+ },
+ {
+  "set": "first",
+  "question": "What is the capital of Australia?",
+  "runbook": null
+ },
+ {
+  "set": "first",
+  "question": "How many vacation days do I have left?",
+  "runbook": null
+ },
+ {
+  "set": "first",
+  "question": "How do I reset my email password?",
+  "runbook": null
+ },
+ {
+  "set": "first",
+  "question": "Which laptop should I buy for video editing?",
+  "runbook": null
+ },
+ {
+  "set": "first",
+  "question": "How do I renew the office parking permit?",
+  "runbook": null
+ },
+ {
+  "set": "first",
+  "question": "What is our refund policy for customers?",
+  "runbook": null
+ },
+ {
+  "set": "first",
+  "question": "How do I train a dog to sit?",
+  "runbook": null
+ },
+ {
+  "set": "first",
+  "question": "How do I set up a VPN on my phone?",
+  "runbook": null
+ },
+ {
+  "set": "first",
+  "question": "When is the next company party?",
+  "runbook": null
+ },
+ {
+  "set": "first",
+  "question": "How do I configure Kubernetes autoscaling?",
+  "runbook": null
+ },
+ {
+  "set": "first",
+  "question": "What does the marketing budget look like?",
+  "runbook": null
+ },
+ {
+  "set": "second",
+  "question": "Our threads wait on a mutex and nobody knows why",
+  "runbook": "slow-responses",
+  "answers": [
+   "Waiting for a lock"
+  ]
+ },
+ {
+  "set": "second",
+  "question": "Pages time out although cpu_ms stays low",
+  "runbook": "slow-responses",
+  "answers": [
+   "the service was waiting",
+   "stay low",
+   "Waiting for a lock",
+   "time out"
+  ]
+ },
+ {
+  "set": "second",
+  "question": "What if every service is slow at the same time?",
+  "runbook": "slow-responses",
+  "answers": [
+   "suspect the host or the network"
+  ]
+ },
+ {
+  "set": "second",
+  "question": "An endless loop is eating the machine",
+  "runbook": "high-cpu",
+  "answers": [
+   "endless or very long loop",
+   "busy function"
+  ]
+ },
+ {
+  "set": "second",
+  "question": "Will a restart fix a busy processor?",
+  "runbook": "high-cpu",
+  "answers": [
+   "Restarting only hides"
+  ]
+ },
+ {
+  "set": "second",
+  "question": "What share of cpu_ms in the duration is unusual?",
+  "runbook": "high-cpu",
+  "answers": [
+   "above a tenth"
+  ]
+ },
+ {
+  "set": "second",
+  "question": "The container was killed because it ran out of memory",
+  "runbook": "high-memory",
+  "answers": [
+   "operating system can stop the process",
+   "is killed and starts again",
+   "running out of memory"
+  ]
+ },
+ {
+  "set": "second",
+  "question": "What should I save before restarting after a leak?",
+  "runbook": "high-memory",
+  "answers": [
+   "memory dump"
+  ]
+ },
+ {
+  "set": "second",
+  "question": "How do I tell a memory leak from normal growth?",
+  "runbook": "high-memory",
+  "answers": [
+   "Growth with time suggests a leak",
+   "with the number of requests or with time"
+  ]
+ },
+ {
+  "set": "second",
+  "question": "Connection pool exhausted",
+  "runbook": "slow-database",
+  "answers": [
+   "Connections in the pool run out",
+   "number of connections"
+  ]
+ },
+ {
+  "set": "second",
+  "question": "How do I add an index safely?",
+  "runbook": "slow-database",
+  "answers": [
+   "Add an index without locking"
+  ]
+ },
+ {
+  "set": "second",
+  "question": "database_ms makes up most of the duration",
+  "runbook": "slow-database",
+  "answers": [
+   "more than half",
+   "missing index",
+   "longest running queries",
+   "Compare database_ms"
+  ]
+ },
+ {
+  "set": "second",
+  "question": "Nothing listens on the port",
+  "runbook": "connection-failure",
+  "answers": [
+   "Refused means",
+   "dependency is running"
+  ]
+ },
+ {
+  "set": "second",
+  "question": "How often should clients retry while a dependency comes back?",
+  "runbook": "connection-failure",
+  "answers": [
+   "growing pauses"
+  ]
+ },
+ {
+  "set": "second",
+  "question": "What is the difference between refused and timed out?",
+  "runbook": "connection-failure",
+  "answers": [
+   "Refused means",
+   "A timeout suggests"
+  ]
+ },
+ {
+  "set": "second",
+  "question": "Unhandled exception while processing work",
+  "runbook": "application-errors",
+  "answers": [
+   "unhandled error",
+   "read the traceback",
+   "first error of this kind"
+  ]
+ },
+ {
+  "set": "second",
+  "question": "The errors started with the last deployment, what now?",
+  "runbook": "application-errors",
+  "answers": [
+   "roll back the deployment"
+  ]
+ },
+ {
+  "set": "second",
+  "question": "Bad input makes requests fail with status 500",
+  "runbook": "application-errors",
+  "answers": [
+   "reject the harmful input",
+   "only those with certain input"
+  ]
+ },
+ {
+  "set": "second",
+  "question": "What should I do first when an alert appears?",
+  "runbook": "alert-handling",
+  "answers": [
+   "Acknowledge the alert"
+  ]
+ },
+ {
+  "set": "second",
+  "question": "Do alerts close on their own?",
+  "runbook": "alert-handling",
+  "answers": [
+   "closes by itself"
+  ]
+ },
+ {
+  "set": "second",
+  "question": "Who can remove a document?",
+  "runbook": "alert-handling",
+  "answers": [
+   "Only administrators"
+  ]
+ },
+ {
+  "set": "second",
+  "question": "The dashboard says storage is unavailable",
+  "runbook": "platform-operations",
+  "answers": [
+   "Start the database",
+   "cannot reach PostgreSQL"
+  ]
+ },
+ {
+  "set": "second",
+  "question": "How long does Kafka keep logs that nobody stored?",
+  "runbook": "platform-operations",
+  "answers": [
+   "24 hours"
+  ]
+ },
+ {
+  "set": "second",
+  "question": "Which command lists the model versions?",
+  "runbook": "platform-operations",
+  "answers": [
+   "ai.release list"
+  ]
+ },
+ {
+  "set": "second",
+  "question": "How do I tie a tie?",
+  "runbook": null
+ },
+ {
+  "set": "second",
+  "question": "Who won the last football world cup?",
+  "runbook": null
+ },
+ {
+  "set": "second",
+  "question": "How do I book a meeting room?",
+  "runbook": null
+ },
+ {
+  "set": "second",
+  "question": "What is the best recipe for lentil soup?",
+  "runbook": null
+ },
+ {
+  "set": "second",
+  "question": "How do I change my display language?",
+  "runbook": null
+ },
+ {
+  "set": "second",
+  "question": "Where can I find my payslip?",
+  "runbook": null
+ },
+ {
+  "set": "second",
+  "question": "How do I repair a flat bicycle tire?",
+  "runbook": null
+ },
+ {
+  "set": "second",
+  "question": "What time does the cafeteria open?",
+  "runbook": null
+ },
+ {
+  "set": "second",
+  "question": "How do I publish an app in the store?",
+  "runbook": null
+ },
+ {
+  "set": "second",
+  "question": "How do I rotate the encryption keys of our object storage?",
+  "runbook": null
+ },
+ {
+  "set": "second",
+  "question": "Which SQL dialect does BigQuery use?",
+  "runbook": null
+ },
+ {
+  "set": "second",
+  "question": "How do I apply for parental leave?",
+  "runbook": null
+ }
+]

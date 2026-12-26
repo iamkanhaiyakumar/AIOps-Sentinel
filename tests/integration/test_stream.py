@@ -225,9 +225,9 @@ def test_worker_process(api, topic, settings):
             stderr=subprocess.DEVNULL,
         )
 
-    def deliver(message):
+    def deliver(message, **changes):
         """Repeat a refused entry like the real sender does. Its id prevents duplicates."""
-        log = entry(api.workspace, message=message)
+        log = entry(api.workspace, message=message, **changes)
         deadline = time.monotonic() + 60
         while (response := post(api, log)).status_code == 503:
             assert time.monotonic() < deadline, response.text
@@ -245,9 +245,13 @@ def test_worker_process(api, topic, settings):
         wait_for(["first"])
         process.kill()
         process.wait(10)
-        deliver("second")
+        # Waits in Kafka while no worker runs, and raises its alert afterwards.
+        now = datetime.now(UTC).isoformat()
+        deliver("second", level="error", time=now)
         process = start()
         wait_for(["second", "first"])
+        (alert,) = api.get("/api/alerts").json()["alerts"]
+        assert (alert["cause"], alert["count"], alert["resolved"]) == ("error", 1, None)
     finally:
         process.kill()
         process.wait(10)
