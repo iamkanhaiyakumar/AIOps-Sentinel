@@ -30,6 +30,11 @@ class Sandbox:
         if self.demo:
             self.demo.set_fault(service, tenant, fault)
 
+    def check(self, tenant: str, service: str) -> Measurement:
+        """Measure a service as it is now."""
+        with self.hold(tenant, service):
+            return self.measure(tenant, service, self.setting(tenant, service))
+
     def measure(self, tenant: str, service: str, fault: str | None) -> Measurement:
         """Do one unit of work and record the result. Without demo services it is made up."""
         if self.demo:

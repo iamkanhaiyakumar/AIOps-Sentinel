@@ -53,7 +53,7 @@
 ## 29 Dec — Application
 
 - [x] 36. Design system
-- [ ] 37. Monitoring and log explorer
+- [x] 37. Monitoring and log explorer
 - [ ] 38. Incident management UI
 - [ ] 39. WebSockets
 - [ ] 40. Copilot

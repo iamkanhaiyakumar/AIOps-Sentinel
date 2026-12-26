@@ -1,25 +1,27 @@
 'use client'
-import {useEffect,useState,FormEvent} from 'react'
+import Link from 'next/link'
+import {usePathname} from 'next/navigation'
+import {createContext,FormEvent,useContext,useEffect,useState} from 'react'
 import {Brand} from '@/components/brand'
 import {ThemeToggle} from '@/components/theme-toggle'
 import {Button} from '@/components/ui/button'
 import {Field,Input,Select} from '@/components/ui/field'
 import {Card,Meta,Section,Text} from '@/components/ui/section'
 import {Notice} from '@/components/ui/status'
+import {api} from '@/lib/api'
+import {cn} from '@/lib/utils'
 
 export type User={id:string,username:string,role:'admin'|'operator'|'viewer'}
 
-async function api(path:string, method='GET', body?:object){
- const res=await fetch('/api/'+path,{method,headers:{'X-Sentinel':'1','Content-Type':'application/json'},
-  body:body?JSON.stringify(body):undefined,cache:'no-store'})
- if(res.status===204)return
- // The proxy answers in plain text when the API is down.
- const data=await res.json().catch(()=>{throw Error('API unavailable. Please retry in a moment.')})
- if(!res.ok)throw Error(data.detail||'Request failed')
- return data
-}
+const pages=[['/overview','Overview'],['/monitoring','Monitoring'],['/logs','Logs'],['/map','Service map']]
+const Signed=createContext<User|null>(null)
 
-const sections=[['alerts','Alerts'],['incidents','Incidents'],['knowledge','Knowledge base'],['model','Model'],['logs','Logs']]
+/** The signed-in person. Only for pages inside Access. */
+export function useUser(){
+ const user=useContext(Signed)
+ if(!user)throw Error('Sign in required')
+ return user
+}
 
 function Credentials({existing=false}:{existing?:boolean}){
  return <>
@@ -30,7 +32,8 @@ function Credentials({existing=false}:{existing?:boolean}){
  </>
 }
 
-export function Access({children}:{children:(user:User)=>React.ReactNode}){
+export function Access({children}:{children:React.ReactNode}){
+ const path=usePathname()
  const [user,setUser]=useState<User|null>()
  const [signup,setSignup]=useState(false)
  const [error,setError]=useState('')
@@ -72,13 +75,18 @@ export function Access({children}:{children:(user:User)=>React.ReactNode}){
    <Button className="w-full" disabled={busy} onClick={()=>{setSignup(!signup);setError('')}}>{signup?'Back to sign in':'Create a new workspace'}</Button>
   </Card>
  </main>
- return <div key={user.id}>
+ return <Signed.Provider value={user}><div key={user.id}>
   <a href="#main" className="sr-only z-20 rounded bg-card p-3 focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to content</a>
   <header className="z-10 border-b bg-background md:sticky md:top-0">
    <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-5 py-3">
-    <a href="/overview"><Brand/></a>
-    <nav aria-label="Sections" className="order-last flex w-full gap-5 overflow-x-auto text-sm md:order-none md:w-auto">
-     {sections.map(([id,name])=><a key={id} href={'#'+id} className="whitespace-nowrap py-1 text-muted-foreground hover:text-foreground">{name}</a>)}</nav>
+    <Link href="/overview"><Brand/></Link>
+    <nav aria-label="Pages" className="order-last flex w-full gap-5 overflow-x-auto text-sm md:order-none md:w-auto">
+     {pages.map(([to,name])=>{
+      const here=path===to
+      const look=cn('whitespace-nowrap border-b-2 border-transparent py-1 text-muted-foreground hover:text-foreground',here&&'border-primary text-foreground')
+      // The router does not leave /logs?service=Users for /logs. A plain link loads the page afresh.
+      return here?<a key={to} href={to} aria-current="page" className={look}>{name}</a>:<Link key={to} href={to} className={look}>{name}</Link>
+     })}</nav>
     <div className="ml-auto flex items-center gap-2">
      <span className="hidden max-w-40 truncate sm:inline">{user.username}</span><Meta>{user.role}</Meta>
      <ThemeToggle/><Button size="small" onClick={logout}>Sign out</Button></div>
@@ -86,13 +94,12 @@ export function Access({children}:{children:(user:User)=>React.ReactNode}){
   </header>
   <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-5 pb-20 focus-visible:ring-0">
    {error&&<Notice className="mt-4">{error}</Notice>}
-   {children(user)}
-   {user.role==='admin'&&<Members/>}
+   {children}
   </main>
- </div>
+ </div></Signed.Provider>
 }
 
-function Members(){
+export function Members(){
  const [rows,setRows]=useState<User[]>([])
  const [error,setError]=useState('')
  const [busy,setBusy]=useState(false)

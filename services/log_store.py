@@ -196,44 +196,73 @@ class LogStore:
                 ).mappings()
             ]
 
-    def search(
-        self,
-        tenant: str,
-        service: str | None = None,
-        level: str | None = None,
-        contains: str | None = None,
-        trace: str | None = None,
-        before: int | None = None,
-        limit: int = PAGE,
-        pattern: int | None = None,
-    ) -> dict:
-        """Return one page, newest first, and the cursor for the next page."""
-        like = None
-        if contains:
-            escaped = contains.lower()
+    def window(self, tenant: str, start: int, end: int) -> list[dict]:
+        """Every stored log of a period, oldest first. `end` is not included."""
+        with self.engine.connect() as db:
+            rows = db.execute(
+                text("""SELECT service,level,message,trace,attributes,at FROM logs
+                    WHERE tenant=:t AND at>=:start AND at<:end ORDER BY at, seq"""),
+                dict(t=tenant, start=start, end=end),
+            ).mappings()
+            return [dict(row) | {"attributes": json.loads(row["attributes"])} for row in rows]
+
+    def reaches(self, tenant: str, start: int) -> bool:
+        """Whether logs since `start` are still there, or some may already be removed."""
+        with self.engine.connect() as db:
+            count, oldest = db.execute(
+                text("SELECT COUNT(*),MIN(at) FROM logs WHERE tenant=:t"), dict(t=tenant)
+            ).one()
+        return count < self.retained or oldest <= start
+
+    def histogram(self, tenant: str, start: int, step: int, buckets: int, **filters) -> list[dict]:
+        """How many logs of each level fall into each step of a period."""
+        where, values = self._where(tenant, since=start, until=start + step * buckets, **filters)
+        points = [{"at": start + place * step, "levels": {}} for place in range(buckets)]
+        with self.engine.connect() as db:
+            for place, level, count in db.execute(
+                text(f"""SELECT (at-:origin)/:step, level, COUNT(*) FROM logs
+                    WHERE {where} GROUP BY 1,2"""),  # noqa: S608
+                values | {"origin": start, "step": step},
+            ):
+                points[place]["levels"][level] = count
+        return points
+
+    @staticmethod
+    def _where(tenant: str, **filters) -> tuple[str, dict]:
+        """Conditions and their values. A filter that is None is left out."""
+        conditions = {
+            "service": "service=:service",
+            "level": "level=:level",
+            "trace": "trace=:trace",
+            "before": "seq<:before",
+            "contains": "LOWER(message) LIKE :contains ESCAPE '\\'",
+            "pattern": "pattern=:pattern",
+            "since": "at>=:since",
+            "until": "at<:until",
+        }
+        values = {name: value for name, value in filters.items() if value not in (None, "")}
+        if "contains" in values:
+            escaped = values["contains"].lower()
             for special in ("\\", "%", "_"):
                 escaped = escaped.replace(special, "\\" + special)
-            like = f"%{escaped}%"
-        filters = {
-            "service=:service": service,
-            "level=:level": level,
-            "trace=:trace": trace,
-            "seq<:before": before,
-            "LOWER(message) LIKE :contains ESCAPE '\\'": like,
-            "pattern=:pattern": pattern,
-        }
-        names = ("service", "level", "trace", "before", "contains", "pattern")
-        # Only the fixed fragments above are joined; every value is a bound parameter.
-        where = " AND ".join(["tenant=:tenant", *(k for k, v in filters.items() if v is not None)])
-        values = dict(zip(names, filters.values(), strict=True))
+            values["contains"] = f"%{escaped}%"
+        # Only the fixed conditions above are joined; every value is a bound parameter.
+        where = " AND ".join(["tenant=:tenant", *(conditions[name] for name in values)])
+        return where, values | {"tenant": tenant}
+
+    def search(self, tenant: str, limit: int = PAGE, **filters) -> dict:
+        """Return one page, newest first, and the cursor for the next page.
+
+        Filters: service, level, contains, trace, pattern, since, until, and before as cursor.
+        """
+        where, values = self._where(tenant, **filters)
         with self.engine.connect() as db:
             rows = [
                 dict(row)
                 for row in db.execute(
                     text(f"""SELECT seq,service,level,message,trace,attributes,at,pattern FROM logs
                         WHERE {where} ORDER BY seq DESC LIMIT :limit"""),  # noqa: S608
-                    {k: v for k, v in values.items() if v is not None}
-                    | {"tenant": tenant, "limit": limit + 1},
+                    values | {"limit": limit + 1},
                 ).mappings()
             ]
         more = len(rows) > limit

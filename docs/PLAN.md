@@ -65,6 +65,15 @@ The blueprint keeps raw logs out of PostgreSQL. Until OpenSearch is connected, L
 
 Demo logs describe symptoms and never name the injected fault, so models cannot learn the answer from them. API logs carry no workspace and are not ingested.
 
+## Monitoring, log explorer and service map
+services/metrics.py calculates numbers per service from the logs of one workspace: work done, slow and failed, the median and the 95th percentile of the duration. Prometheus is not used for this, because it measures the processes for all workspaces together. A log without a numeric duration_ms is not counted as work. A period has 30 steps that begin at round times. If retention has already removed logs of the period, the answer says that it is not complete.
+
+- GET /api/metrics and GET /api/service-map take 5 to 1440 minutes. GET /api/logs/histogram counts logs per level with the filters of the log search. All roles can read them.
+- POST /api/checks/{service} lets a service do one piece of work with its current setting, so that there is something to measure. It needs an operator. The page repeats it every 5 seconds while live checks are on, and stops when it is closed or in the background. Each check is a normal log: it can open or close alerts, counts towards retention, and is seen by the drift check.
+- The service map shows only what logs prove: database time, refused connections and requests that several services worked on. It cannot name the dependency that refused, and does not know whether services share a database. The demo services do not call each other, so the last kind does not appear with them.
+- The address of the log explorer holds its filters. Reading older logs pauses the list, because new logs would move it.
+- The pages ask every 3 to 5 seconds. Task 39 replaces that with WebSockets.
+
 ## Log parsing
 services/log_parser.py groups messages into patterns when they are stored, on the direct and the Kafka path. It follows the idea of the Drain algorithm: numbers, addresses, ids, times and quoted text are masked, then messages from the same service and level with the same number of words share a pattern when at least 70% of the words agree. Words that differ become `<*>`. Short messages must match exactly, so "job started" and "job failed" stay apart.
 
@@ -187,7 +196,7 @@ The design system follows shadcn/ui on Tailwind: the components are files of thi
 - Select fields are those of the browser, because they already work with keyboards, phones and screen readers. Only four small packages were added.
 - Dark is the default. The choice of the light theme is stored in the browser and applied before the first paint.
 - /design shows all components while developing. Like /progress, it does not exist in the production build.
-- / introduces the product, /overview is the dashboard. Its sections become pages of their own in tasks 37 to 42.
+- / introduces the product, /overview is the dashboard. Monitoring, logs and the service map have their own pages; its other sections follow in tasks 38 to 42.
 
 ### AI and data
 - Severity prediction and incident classification compare Random Forest with text embeddings (19).

@@ -3,13 +3,12 @@ import {useState,useEffect,useRef} from 'react'
 
 import {Button} from '@/components/ui/button'
 import {Field,Select} from '@/components/ui/field'
-import {Card,Meta,Row,Section,Text} from '@/components/ui/section'
+import {Card,Meta,PageTitle,Row,Section,Text} from '@/components/ui/section'
 import {Notice,Status} from '@/components/ui/status'
 import {cn} from '@/lib/utils'
-import {Access,User} from './access'
+import {Members,useUser} from './access'
 import {Alerts} from './alerts'
 import {Knowledge} from './knowledge'
-import {Logs} from './logs'
 import {Model} from './model'
 
 type Service={name:string,latency:number,fault:boolean}
@@ -18,10 +17,10 @@ type Snapshot={threshold:number,source:'measured'|'simulated',services:Service[]
 }[]}
 const faults=[['latency','Slow responses'],['cpu','High CPU'],['memory','High memory'],
  ['database','Slow database'],['connection','Connection failure'],['error','Application error']]
+const sections=[['alerts','Alerts'],['incidents','Incidents'],['knowledge','Knowledge base'],['model','Model']]
+
 export function Dashboard(){
- return <Access>{user=><Overview user={user}/>}</Access>
-}
-function Overview({user}:{user:User}){
+ const user=useUser()
  const [data,setData]=useState<Snapshot>()
  const [busy,setBusy]=useState(false)
  const [error,setError]=useState(false)
@@ -57,7 +56,8 @@ function Overview({user}:{user:User}){
  },[busy])
  const count=data?.services.filter(s=>s.fault).length??0
  return <>
-  <h1 className="mt-10 text-3xl font-semibold tracking-tight sm:text-4xl">Service overview</h1>
+  <PageTitle title="Service overview"/>
+  <nav aria-label="On this page" className="mt-3 flex flex-wrap gap-x-5 text-sm">{sections.map(([id,name])=><a key={id} href={'#'+id} className="py-1 underline">{name}</a>)}</nav>
   {error&&<Notice className="mt-4">API unavailable. Data may be stale. Retrying…</Notice>}
   {notice&&<Notice className="mt-4">{notice}</Notice>}
   {!data&&!error&&<Text className="mt-3">Connecting…</Text>}
@@ -87,7 +87,7 @@ function Overview({user}:{user:User}){
    </Section>
    <Knowledge role={user.role}/>
    <Model/>
-   <Logs/>
   </>}
+  {user.role==='admin'&&<Members/>}
  </>
 }

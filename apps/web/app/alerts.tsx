@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import {useEffect,useRef,useState} from 'react'
 import {Button} from '@/components/ui/button'
 import {Meta,Row,Section,Text} from '@/components/ui/section'
@@ -58,6 +59,7 @@ export function Alerts({manage}:{manage:boolean}){
    <Status className="ml-auto" tone={a.resolved?'success':a.acknowledged_by?'warning':'destructive'}>{a.resolved?(a.resolved_by?'Closed by '+a.resolved_by:'Recovered')
     :a.acknowledged_by?'Seen by '+a.acknowledged_by:'Open'}</Status>
    <div className="flex basis-full flex-wrap gap-2">
+    <Button asChild size="small"><Link href={'/logs?service='+a.service} aria-label={`Logs of ${a.service}`}>Logs</Link></Button>
     <Button size="small" aria-expanded={shown===a.id} aria-label={`Investigation of ${a.service}`} onClick={()=>setShown(shown===a.id?undefined:a.id)}>Investigation</Button>
     {manage&&!a.resolved&&<>{!a.acknowledged&&<Button size="small" disabled={busy} aria-label={`Acknowledge alert for ${a.service}`} onClick={()=>act(a,'acknowledge')}>Acknowledge</Button>}
      <Button size="small" disabled={busy} aria-label={`Close alert for ${a.service}`} onClick={()=>act(a,'resolve')}>Close</Button></>}</div>

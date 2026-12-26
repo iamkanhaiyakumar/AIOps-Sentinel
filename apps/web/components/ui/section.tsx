@@ -17,6 +17,10 @@ export function Section({title,meta,description,id,className,children}:Props){
  </section>
 }
 
+export function PageTitle({title,children}:{title:string,children?:ReactNode}){
+ return <><h1 className="mt-10 text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h1>{children&&<Text className="mt-3">{children}</Text>}</>
+}
+
 /** Running text in the quieter colour. */
 export const Text=({className,...props}:HTMLAttributes<HTMLParagraphElement>)=>
  <p className={cn('text-muted-foreground break-words',className)} {...props}/>

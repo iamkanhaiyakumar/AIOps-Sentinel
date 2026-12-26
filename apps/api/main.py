@@ -47,6 +47,7 @@ from services.log_events import Attributes, Level, LogEntry, Service, TraceId
 from services.log_store import PAGE, LogStore
 from services.log_stream import TOPIC, LogPublisher, StreamUnavailable
 from services.logs import configure_logging, log_requests, logger
+from services.metrics import BUCKETS, Metrics, period
 from services.monitor import SERVICES, Monitor
 from services.releases import Releases, load_active
 from services.remediation import NotOpen, Remediations
@@ -121,6 +122,12 @@ class Question(BaseModel):
 DRIFT_HOURS = 24
 DRIFT_LOGS = 1000
 
+# Metrics cover up to one day.
+Minutes = Annotated[int, Query(ge=5, le=1440)]
+SearchText = Annotated[str | None, Query(max_length=200, pattern=r"^[^\x00]*$")]
+SearchId = Annotated[int | None, Query(ge=1, le=2**31 - 1)]
+Moment = Annotated[int | None, Query(ge=0, le=2**53)]
+
 RowId = Annotated[int, PathParam(ge=1, le=2**31 - 1)]
 
 
@@ -194,6 +201,7 @@ def create_app(
     alerts = AlertStore(store.engine, analyst)
     api.state.alerts = alerts
     logs = LogStore(store.engine, observe=alerts.observe)
+    numbers = Metrics(logs, analyst)
     documents = DocumentStore(store.engine)
     knowledge = Knowledge(documents, knowledge_index(settings), reranking_model(settings))
     api.state.knowledge = knowledge
@@ -366,6 +374,14 @@ def create_app(
                 measured = sandbox.measure(tenant, service, body.kind)
             span.set_attribute("sentinel.latency_ms", measured.latency)
         return overview(user)
+
+    @api.post("/api/checks/{service}")
+    def check(service: str, user=Depends(operator)):
+        """Do one unit of work now, so that there is something to measure."""
+        if service not in SERVICES:
+            raise HTTPException(404, "Unknown service")
+        measured = sandbox.check(user["tenant"], service)
+        return {"service": service, "latency": measured.latency, "failed": measured.failed}
 
     @api.get("/api/incident-causes")
     def incident_causes(user=Depends(admin), limit: Annotated[int, Query(ge=1, le=1000)] = PAGE):
@@ -547,15 +563,58 @@ def create_app(
         user=Depends(current),
         service: Service | None = None,
         level: Level | None = None,
-        contains: Annotated[str | None, Query(max_length=200, pattern=r"^[^\x00]*$")] = None,
+        contains: SearchText = None,
         trace_id: Annotated[TraceId | None, Query()] = None,
-        before: Annotated[int | None, Query(ge=1, le=2**31 - 1)] = None,
+        before: SearchId = None,
         limit: Annotated[int, Query(ge=1, le=PAGE)] = PAGE,
-        pattern: Annotated[int | None, Query(ge=1, le=2**31 - 1)] = None,
+        pattern: SearchId = None,
+        since: Moment = None,
+        until: Moment = None,
     ):
         return logs.search(
-            user["tenant"], service, level, contains, trace_id, before, limit, pattern
+            user["tenant"],
+            limit,
+            service=service,
+            level=level,
+            contains=contains,
+            trace=trace_id,
+            before=before,
+            pattern=pattern,
+            since=since,
+            until=until,
         )
+
+    @api.get("/api/logs/histogram")
+    def log_histogram(
+        user=Depends(current),
+        minutes: Minutes = 60,
+        service: Service | None = None,
+        level: Level | None = None,
+        contains: SearchText = None,
+        trace_id: Annotated[TraceId | None, Query()] = None,
+        pattern: SearchId = None,
+    ):
+        start, step = period(minutes, round(time.time() * 1000))
+        points = logs.histogram(
+            user["tenant"],
+            start,
+            step,
+            BUCKETS,
+            service=service,
+            level=level,
+            contains=contains,
+            trace=trace_id,
+            pattern=pattern,
+        )
+        return {"start": start, "step": step, "points": points}
+
+    @api.get("/api/metrics")
+    def service_metrics(user=Depends(current), minutes: Minutes = 60):
+        return numbers.series(user["tenant"], minutes)
+
+    @api.get("/api/service-map")
+    def service_map(user=Depends(current), minutes: Minutes = 60):
+        return numbers.connections(user["tenant"], minutes)
 
     @api.get("/api/log-patterns")
     def log_patterns(user=Depends(current), limit: Annotated[int, Query(ge=1, le=PAGE)] = PAGE):
